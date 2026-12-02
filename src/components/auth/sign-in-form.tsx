@@ -7,6 +7,8 @@ import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { GoogleButton } from "@/components/auth/google-button";
+import { OrDivider } from "@/components/auth/or-divider";
 
 export function SignInForm() {
   const router = useRouter();
@@ -33,9 +35,17 @@ export function SignInForm() {
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-5">
+      <GoogleButton mode="sign-in" />
+      <OrDivider>or sign in with your email</OrDivider>
       <Field>
         <FieldLabel htmlFor="email">Email</FieldLabel>
-        <Input id="email" name="email" type="email" autoComplete="email" required />
+        <Input
+          id="email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          required
+        />
       </Field>
       <Field>
         <FieldLabel htmlFor="password">Password</FieldLabel>
@@ -55,7 +65,10 @@ export function SignInForm() {
       </Button>
       <p className="text-center text-muted-foreground">
         New here?{" "}
-        <Link href="/sign-up" className="font-semibold text-primary hover:underline">
+        <Link
+          href="/sign-up"
+          className="font-semibold text-primary hover:underline"
+        >
           Create an account
         </Link>
       </p>

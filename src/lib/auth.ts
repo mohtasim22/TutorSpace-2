@@ -1,6 +1,6 @@
 import "server-only";
 import { betterAuth } from "better-auth";
-import { APIError } from "better-auth/api";
+import { APIError, getOAuthState } from "better-auth/api";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { db } from "@/lib/db";
@@ -8,12 +8,37 @@ import { db } from "@/lib/db";
 // Roles a person may pick for themselves. ADMIN is only ever set by the seed script.
 const SELF_SERVICE_ROLES = ["STUDENT", "TUTOR"];
 
+// The role picked on the sign-up page. Email sign-up sends it with the form;
+// Google sign-up carries it through Google and back in the OAuth state.
+async function pickedRole(user: Record<string, unknown>) {
+  let fromGoogle: unknown;
+  try {
+    fromGoogle = (await getOAuthState())?.role;
+  } catch {
+    fromGoogle = undefined; // not inside a login request (for example the seed script)
+  }
+  const role = fromGoogle ?? user.role;
+  return typeof role === "string" ? role : "STUDENT";
+}
+
 export const auth = betterAuth({
   database: prismaAdapter(db, { provider: "postgresql" }),
 
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 8,
+  },
+
+  socialProviders: {
+    google: {
+      clientId: process.env.GOOGLE_CLIENT_ID as string,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
+      // Google never creates an account by itself: only the sign-up page may,
+      // because that is where the role is chosen (it sends requestSignUp).
+      disableImplicitSignUp: true,
+      // Always show Google's account picker, so a shared laptop can switch accounts.
+      prompt: "select_account",
+    },
   },
 
   user: {
@@ -38,9 +63,13 @@ export const auth = betterAuth({
       create: {
         // Runs on the server for every new account, whatever the browser sent.
         before: async (user) => {
-          const role = typeof user.role === "string" ? user.role : "STUDENT";
+          const role = await pickedRole(user);
           if (!SELF_SERVICE_ROLES.includes(role)) {
-            throw new APIError("BAD_REQUEST", { message: "You can sign up as a student or a tutor." });
+            // The code lets a refused Google sign-up return to the page with ?error=role_not_allowed.
+            throw new APIError("BAD_REQUEST", {
+              code: "role_not_allowed",
+              message: "You can sign up as a student or a tutor.",
+            });
           }
           return { data: { ...user, role, status: "ACTIVE" } };
         },

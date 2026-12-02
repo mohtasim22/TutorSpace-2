@@ -7,12 +7,22 @@ import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { GoogleButton } from "@/components/auth/google-button";
+import { OrDivider } from "@/components/auth/or-divider";
 
 type Role = "STUDENT" | "TUTOR";
 
 const roles: { value: Role; title: string; hint: string }[] = [
-  { value: "STUDENT", title: "I want to learn", hint: "Book seats in live classes" },
-  { value: "TUTOR", title: "I want to teach", hint: "Run classes and set the room limit" },
+  {
+    value: "STUDENT",
+    title: "I want to learn",
+    hint: "Book seats in live classes",
+  },
+  {
+    value: "TUTOR",
+    title: "I want to teach",
+    hint: "Run classes and set the room limit",
+  },
 ];
 
 export function SignUpForm() {
@@ -34,7 +44,9 @@ export function SignUpForm() {
     });
     setPending(false);
     if (error) {
-      setError(error.message ?? "Could not create your account. Please try again.");
+      setError(
+        error.message ?? "Could not create your account. Please try again.",
+      );
       return;
     }
     router.push("/account");
@@ -63,14 +75,21 @@ export function SignUpForm() {
           </label>
         ))}
       </fieldset>
-
+      <GoogleButton mode="sign-up" role={role} />
+      <OrDivider>or sign up with your email</OrDivider>
       <Field>
         <FieldLabel htmlFor="name">Full name</FieldLabel>
         <Input id="name" name="name" autoComplete="name" required />
       </Field>
       <Field>
         <FieldLabel htmlFor="email">Email</FieldLabel>
-        <Input id="email" name="email" type="email" autoComplete="email" required />
+        <Input
+          id="email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          required
+        />
       </Field>
       <Field>
         <FieldLabel htmlFor="password">Password</FieldLabel>
@@ -91,7 +110,10 @@ export function SignUpForm() {
       </Button>
       <p className="text-center text-muted-foreground">
         Already have an account?{" "}
-        <Link href="/sign-in" className="font-semibold text-primary hover:underline">
+        <Link
+          href="/sign-in"
+          className="font-semibold text-primary hover:underline"
+        >
           Sign in
         </Link>
       </p>
