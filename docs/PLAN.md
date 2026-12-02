@@ -1,174 +1,392 @@
 # TutorSpace 2.0 — working plan
 
-Product-focused: work through the milestones in order. No fixed dates. Each
-milestone must leave the app working and deployed. Rules and design are in
-`CLAUDE.md`.
+Online tutoring platform for Bangladesh, rebuilt as **one Next.js app** for the
+MEng thesis defence (Brac University). Version 1 (Express API + Next.js client)
+is finished, approved and still live; this repo is version 2.
 
-## 1. Goal
+Work through the milestones in order. There are no fixed dates. Each milestone
+must leave the app working and deployed. The design rules are in
+[`DESIGN.md`](DESIGN.md); an index of all docs and links is in
+[`README.md`](README.md).
 
-Rebuild TutorSpace as **one Next.js app** with the **Chalkboard** design,
-keeping the main idea: **one record per class, one access check.**
+**Contents:** 1 Status · 2 Goal and main idea · 3 Product rules · 4 How it is
+built · 5 Data model compared with v1 · 6 Milestones · 7 How we work ·
+8 Copying code from Claude chat
 
-## 2. How booking works
+---
 
-- The tutor creates a class and sets a **room limit** (seats, 1 or more). No
-  session type, no one-to-one label, no meeting link.
-- The student **books a seat → pays → is confirmed**. No tutor approval.
-- The seat is **held for 15 minutes** during payment; an unpaid hold expires and
-  the seat goes back.
-- A full room shows **Full** and cannot be booked.
-- **Who can join the live class:** a confirmed (paid) booking, from 15 minutes
-  before start to 15 minutes after end. The class's tutor always; admins any class.
-- **Refunds:** student cancels 24 hours or more before → full refund; tutor or
-  admin cancels → always refunded. The seat frees itself.
-- **A class locks when it starts:** no editing or deleting. A class with bookings
-  cannot be deleted until they are cancelled. A class with payment history is
+## 1. Status
+
+- **Now:** M1 · Foundation. Stages 1–3 and the first deploy are done. Stage 4a
+  (email login and roles) is committed and waiting for review.
+- **Next:** Stage 4b, Google sign-in.
+- **Progress:** tick steps in [§6](#6-milestones) here and on the
+  [TutorSpace Walkthrough](https://claude.ai/artifact/BjkWpW1EjkBRHQiawbf2pj)
+  page, which shows the progress bar. Both are updated after each review.
+
+## 2. Goal and main idea
+
+Rebuild TutorSpace as one Next.js app with the **Chalkboard** design, and keep
+the thesis contribution:
+
+**One record per class, one access check.** Each class (a `ClassSlot`) is one
+record. Its video room, whiteboard, bookings, payments and saved notes are all
+linked to it. **One server function decides who may enter a live class**, and
+both the video call and the whiteboard use it, so they always agree. Rules are
+checked **on the server**, never only in the UI.
+
+## 3. Product rules
+
+### Booking
+
+- The tutor creates a class and sets a **room limit** (`capacity`, 1 or more
+  seats). There is no session type, no one-to-one label and no meeting link. A
+  one-to-one class is simply a room of one.
+- The student **books a seat → pays → is confirmed**. There is no tutor approval.
+- Booking **holds the seat for 15 minutes** (`hold_expires_at`) while the
+  student pays. An unpaid hold expires and the seat goes back.
+- States: `HELD → CONFIRMED (paid) → COMPLETED`, or `CANCELLED` / `EXPIRED`.
+  Seats taken = held (not expired) + confirmed bookings.
+- When seats taken = room limit, the class shows **Full** and cannot be booked.
+- The seat check and the booking insert run in **one transaction that locks the
+  class row** (`SELECT ... FOR UPDATE`), so two people can never take the last
+  seat at the same moment.
+- **A class locks when it starts:** it cannot be edited or deleted after its
+  start time. A class can never be created in, or moved into, the past. A class with active bookings
+  cannot be deleted (cancel them first). A class with any payment history is
   never deleted.
 
-## 3. Setup (separate from v1)
+### Refunds
+
+| Who cancels | When | Refund |
+|---|---|---|
+| Student | 24 hours or more before start | Full |
+| Student | Less than 24 hours before start | None |
+| Tutor or admin | Any time | Full |
+
+The student sees "refund" or "no refund" **before** confirming. The seat frees
+itself.
+
+### Payments (SSLCommerz, BDT, sandbox)
+
+1. **Start:** the server creates a payment session with a unique `tran_id` (max
+   30 characters, stored on the booking), the price in BDT (at least **৳10**) and
+   our `success_url` / `fail_url` / `cancel_url` / `ipn_url`, then sends the
+   student to the gateway page.
+2. **Customer details:** name and email come from the account; the phone is
+   asked once at the first booking and saved. Address fields get fixed values
+   (country "Bangladesh"); `product_profile` is `non-physical-goods`.
+3. **Confirm:** a booking is confirmed **only** after our server calls the
+   **Validation API** with the `val_id` and gets `VALID` / `VALIDATED`, with
+   `tran_id`, amount and currency (BDT) all matching. Nothing else in the posted
+   body is trusted.
+4. The **IPN** (server-to-server message) and the browser's return both call the
+   **same confirm function**. It is idempotent, so whichever arrives second
+   changes nothing. It only moves HELD → CONFIRMED and never touches a cancelled
+   or refunded booking.
+5. **Late payments:** if a payment arrives after the hold ran out, the booking is
+   confirmed when a seat is still free; otherwise the student gets an automatic
+   full refund and a notification.
+6. **Refunds:** refund at SSLCommerz **first**, then update the database. Each
+   booking gets one fixed `refund_trans_id`, saved before the call; a retry that
+   finds a saved `refund_ref_id` checks the status instead of refunding again.
+   The booking shows "Refund processing" until the reminders cron sees
+   `refunded`.
+7. **Going live** (not needed for the thesis): the refund API only accepts a
+   registered fixed IP, which Vercel functions do not have by default. The
+   report names this as a limit.
+
+### Entering a live class (the one access check)
+
+| Who | Allowed when | Time window |
+|---|---|---|
+| Tutor | Owns this class | 15 min before start to 15 min after end |
+| Student | Has a CONFIRMED (paid) booking for this class | 15 min before start to 15 min after end |
+| Admin | Always | No limit |
+
+The account must be active. Every refusal returns a clear message the UI shows
+as-is.
+
+- **Video (Daily.co):** private rooms. After the check, the server creates a
+  personal token that expires 15 minutes after the class ends (`is_owner` for
+  the tutor, `eject_at_room_exp`).
+- **Whiteboard (tldraw):** the room id is `HMAC-SHA256(secret, "whiteboard:" +
+  classId)`, first 32 hex characters, prefix `ts-wb-`, returned only after the
+  check. The licence key is passed as the `licenseKey` prop.
+
+### AI study tools (Claude)
+
+- PDF materials only, max 10 MB. The server downloads the PDF itself.
+- **Summary:** overview, key points, key terms. Made once per material and shared
+  by the course. Only the course's tutor can regenerate (5-minute cooldown).
+- **Practice quiz:** up to 8 questions, each with 4 options, the answer and an
+  explanation. A student's quiz is private and labelled "AI-generated, not
+  reviewed by your tutor". A tutor can publish a reviewed quiz. "Report a
+  problem" notifies the tutor. Never graded.
+- Access: the course's tutor, or a student with a CONFIRMED booking in that
+  course. Check order: **access → AI configured → rate limit → work**, so an
+  outsider learns nothing.
+- Rate limit: 10 quizzes per user per hour, counted in the database.
+
+## 4. How it is built
+
+| Part | Choice |
+|---|---|
+| App | Next.js 16 (App Router, server components, server actions), TypeScript strict |
+| Look | Tailwind CSS v4 + shadcn/ui, themed with the Chalkboard tokens |
+| Database | PostgreSQL on Neon (Singapore) through Prisma 7 |
+| Login | Better Auth 1.7 (email + Google), roles STUDENT / TUTOR / ADMIN |
+| Input checks | Zod on every form, action and outside API answer |
+| Payments | SSLCommerz sandbox, BDT, plain `fetch` + Zod (no SDK) |
+| Live class | Daily.co (video), tldraw (whiteboard) |
+| Files and AI | Cloudinary (uploads from the browser), Anthropic SDK (server only) |
+| Email and timers | Nodemailer (SMTP), cron-job.org (reminders) |
+| Tests | Vitest (rules), Playwright (browser), GitHub Actions on every push |
+| Hosting | Vercel, functions in Singapore (`sin1`) |
+
+**Folders**
+
+```
+src/
+  app/          pages: public, (student), (tutor), (admin)
+    api/        ONLY: auth/[...all], payments/ipn, payments/return, cron/reminders
+  server/       all rules and database work, one folder per feature
+  components/   UI built on the design tokens
+  lib/          db client, auth, helpers
+tests/          rule tests (Vitest) + browser tests (Playwright)
+```
+
+Pages and server actions call `src/server` directly. Files in `src/server` start
+with `import "server-only"`.
+
+**Environments**
+
+| Where | Database (Neon branch) |
+|---|---|
+| Live site (Vercel Production) | `main` |
+| Laptop and Vercel previews | `dev` |
+| CI (GitHub Actions) | `test` |
+
+Every Vercel build runs the migrations first (`vercel-build`:
+`prisma migrate deploy && next build`).
+
+**Setup compared with v1**
 
 | Item | v2 |
 |---|---|
-| Folder | `E:\LEVEL-2\tutorspace-2` |
-| GitHub | new repo `mohtasim22/TutorSpace-2` |
+| Folder | `E:\LEVEL-2\tutorspace-2` (v1 stays at `E:\LEVEL-2\TutorSpace`, live and unchanged) |
+| GitHub | `mohtasim22/TutorSpace-2` |
 | Database | new Neon database (Singapore) |
-| Hosting | one Vercel project |
+| Hosting | one Vercel project: https://tutor-space-gules.vercel.app |
 | Payments | SSLCommerz sandbox store (new; replaces v1's Stripe), BDT |
 | Services | same accounts: Daily, tldraw (licence key), Cloudinary, Anthropic, cron-job.org (new job), Google login (new redirect URL) |
 
-v1 (`E:\LEVEL-2\TutorSpace`) stays live and unchanged.
+## 5. Data model compared with v1
 
-## 4. Data model compared with v1
-
-- **ClassSlot:** keeps `capacity` (the **room limit**). Removed: `session_type`,
+- **ClassSlot:** keeps `capacity` (the room limit). Removed: `session_type`,
   `meeting_link`.
-- **Booking:** adds `hold_expires_at`. States: `HELD → CONFIRMED → COMPLETED`, or
-  `CANCELLED` / `EXPIRED`. Keeps cancelled time and price. Payment fields are now
+- **Booking:** adds `hold_expires_at`. States `HELD → CONFIRMED → COMPLETED`, or
+  `CANCELLED` / `EXPIRED`. Keeps cancelled time and price. Payment fields are
   SSLCommerz ones: `tran_id`, `val_id`, `bank_tran_id`, `refund_trans_id`,
   `refund_ref_id` and a refund status (processing / refunded).
 - **Carried over:** users, tutor profiles, courses, materials (with stored AI
   summary), homework and submissions, announcements, notifications, reviews (one
   per booking), practice quizzes (student's private or tutor's published).
-- **New:** quiz problem reports (student reports a wrong question → tutor sees it).
+- **New:** quiz problem reports (a student reports a wrong question → the tutor
+  sees it).
 
-## 5. Built correctly from the start
+**v1 weak points fixed in v2**
 
-| v1 weak point | v2 |
+| v1 | v2 |
 |---|---|
 | Two students could take the last seat at the same moment | Seat check + booking in one locked transaction |
-| A late payment message could undo a refund | Confirm only moves HELD → CONFIRMED, and only after the SSLCommerz Validation API says the payment is valid |
-| Backend deployed as a committed bundle | Gone: one Next.js app |
+| A late payment message could undo a refund | Confirm only moves HELD → CONFIRMED, and only after the Validation API says the payment is valid |
+| Backend deployed as a committed bundle | Gone: one Next.js app built by Vercel |
 | No automated tests | A test for every rule, run on every push |
-| Whiteboard protected only by a secret room name | Own sync server with real login (M8) |
+| Whiteboard protected only by a secret room name | Room id handed out only after the access check; own sync server with real login in M8 |
 | Unchecked AI quiz questions | "Report a problem" notifies the tutor |
 
 ## 6. Milestones
 
+A milestone is **done** only when: tests pass, `typecheck` and `build` are
+clean, it is deployed, and the plain-words defence briefing is written.
+
 ### M1 — Foundation
-Repo, database, Chalkboard theme (Tailwind + shadcn tokens, Bricolage Grotesque + Hanken Grotesk),
-shared UI parts (buttons, inputs, cards, badges, tables, empty states), login with
-email and Google, role-based page shells (student / tutor / admin), CI checks
-(typecheck, test, build) on GitHub Actions.
-- **Push to GitHub early** (right after the theme stage) so the code has a backup,
-  and connect Vercel at the same time, so every later stage is tested on the real
-  site.
-- **Email is set up with login** (Nodemailer + SMTP), because password reset
-  needs it. Decide there whether new accounts must verify their email.
-- **CI gets its own Neon branch (`test`)**, because rule tests such as the seat
-  race need a real database.
-- Register the **SSLCommerz sandbox store** during M1; approval can take time.
-**Done when:** you can sign in as each role and see an empty dashboard; it is
-deployed on Vercel.
+
+Repo, database, Chalkboard theme, shared UI parts, login with email and Google,
+role-based page shells, CI checks.
+
+**Stages 1–3: setup**
+- [x] Stage 1: Next.js 16, TypeScript, Tailwind, shadcn/ui
+- [x] Stage 2: Prisma 7 + Neon database in Singapore (`main` and `dev` branches)
+- [x] Stage 3: Chalkboard theme, fonts and shared UI parts
+- [x] Push to GitHub and connect Vercel (region `sin1`)
+
+**Stage 4: login**
+- [x] 4a: email sign-up and sign-in with student or tutor role, first migration
+- [ ] 4a: reviewed, Vercel secrets set, live sign-up works
+- [ ] 4b: Continue with Google + role choice for new Google users
+- [ ] 4c: email sending (Nodemailer) and password reset; decide on email verification
+- [ ] 4d: admin account made by a seed script (`npm run seed:admin`)
+
+**Stages 5–6: shells and checks**
+- [ ] Stage 5: student, tutor and admin page shells with a server-side `requireRole()`
+- [ ] Stage 6: Vitest + GitHub Actions CI on a Neon `test` branch
+- [ ] Register the SSLCommerz sandbox store (approval can take days)
+- [ ] M1 gate passed and defence briefing written
+
+**Done when:** you can sign in as each role on the live site and see an empty
+dashboard.
 
 ### M2 — Tutors & classes
-Tutor profile, admin approval of tutors, courses, classes with room limit, class
-lock rules, tutor search with filters, tutor profile page with open classes.
+
+- [ ] Tutor profile
+- [ ] Admin approves new tutors
+- [ ] Courses
+- [ ] Classes with a room limit (price at least ৳10)
+- [ ] Class lock rules on the server
+- [ ] Tutor search with filters
+- [ ] Public tutor page with open classes (seats left or Full)
+- [ ] Rule tests for the class lock (UTC stored, Asia/Dhaka shown)
+- [ ] M2 gate passed and defence briefing written
+
 **Done when:** a tutor creates a 5-seat class; a student finds it on the tutor's
 profile; editing a started class is refused by the server.
 
 ### M3a — Booking & payment
-Seat hold, SSLCommerz payment session in BDT (phone asked once), IPN and return
-routes that confirm through the Validation API, hold expiry, booking lists for
-student and tutor.
-**Hold expiry:** seat counting ignores a hold whose `hold_expires_at` has passed,
-so no background job is needed for correctness. The reminders cron only tidies
-the status of old holds to `EXPIRED`.
+
+- [ ] Booking table with hold and SSLCommerz fields
+- [ ] Book a seat: 15-minute hold in one locked transaction
+- [ ] Ask for the phone number once, at the first booking
+- [ ] SSLCommerz client with `fetch` + Zod (`src/server/payments/sslcommerz.ts`)
+- [ ] Start the payment session and send the student to the gateway
+- [ ] IPN and return routes share one confirm function (Validation API)
+- [ ] Hold expiry
+- [ ] Booking lists for students and tutors
+- [ ] Rule tests: seat race, failed validation, wrong amount, double confirm
+- [ ] M3a gate passed and defence briefing written
+
+**Hold expiry:** seat counting ignores a hold whose `hold_expires_at` has
+passed, so no background job is needed for correctness. The reminders cron only
+tidies old holds to `EXPIRED`.
+
 **Done when:** book → pay in the SSLCommerz sandbox → confirmed; a full room
-blocks booking; an unpaid hold expires; rule tests pass (seat race, failed
-validation and wrong amount do not confirm, IPN + return confirm only once).
+blocks booking; an unpaid hold expires; the rule tests pass.
 
 ### M3b — Cancel, refunds & late payments
-Cancel with refund preview, refund at SSLCommerz with status tracking,
-late-payment handling (confirm if a seat is free, otherwise automatic refund).
-**Done when:** cancel 24 h+ refunds; rule tests pass (IPN for a cancelled booking
-changes nothing, late payment confirmed or refunded, refund boundary at exactly
-24 h, retry never refunds twice). Also check in the sandbox whether a reused
-`refund_trans_id` is rejected.
+
+- [ ] Cancel with refund preview
+- [ ] Refund at SSLCommerz first, then the database (fixed `refund_trans_id`)
+- [ ] Refund status: processing, then refunded (checked by the cron)
+- [ ] Late payments: confirm if a seat is free, otherwise refund and notify
+- [ ] Sandbox check: is a reused `refund_trans_id` rejected? If not, unclear refunds are flagged for an admin
+- [ ] Rule tests: 24 h boundary, IPN on a cancelled booking, retries never refund twice
+- [ ] M3b gate passed and defence briefing written
+
+**Done when:** cancelling 24 h or more before start refunds in full; the rule
+tests pass.
 
 ### M4 — Live class
-The one access check, private Daily rooms with personal tokens, tldraw whiteboard
-with keyed room id and licence key, one-screen class page (board + video),
-save board to course notes.
+
+- [ ] The one access check (`src/server/access`)
+- [ ] Access-check tests for every role, booking state and time
+- [ ] Private Daily.co rooms with personal tokens
+- [ ] tldraw whiteboard with keyed room id and licence key
+- [ ] One-screen class page: video and whiteboard side by side
+- [ ] Save the board to the course notes
+- [ ] M4 gate passed and defence briefing written
+
 **Done when:** a paid student joins; an outsider is refused for both video and
-board; the saved board appears in materials; access-check tests cover every role,
-booking state and time.
+board; the saved board appears in materials.
 
 ### M5 — Coursework
-Course materials (Cloudinary upload), homework with submission and grading,
-announcements, in-app notifications, reviews (one per booking) with rating
-recalculation.
+
+- [ ] Course materials with Cloudinary upload
+- [ ] Homework: set, submit and grade
+- [ ] Announcements
+- [ ] In-app notifications
+- [ ] Reviews, one per booking, with rating recalculation
+- [ ] M5 gate passed and defence briefing written
+
 **Done when:** a tutor uploads a PDF, sets and grades homework; the student sees
 everything for courses they booked.
 
 ### M6 — AI study tools
-PDF summary (stored once per material, tutor can regenerate), practice quiz
-(student private, tutor can publish to the course), interactive quiz player,
-"Report a problem".
+
+- [ ] Server downloads and reads the PDF (max 10 MB)
+- [ ] Summary stored once per material (tutor regenerates, 5-minute cooldown)
+- [ ] Practice quiz with structured output (Zod)
+- [ ] Rate limit: 10 quizzes per user per hour, counted in the database
+- [ ] Interactive quiz player
+- [ ] Tutor publishes a reviewed quiz to the course
+- [ ] "Report a problem" notifies the tutor
+- [ ] M6 gate passed and defence briefing written
+
 **Done when:** a student generates a quiz and reads a summary from a PDF; an
 outsider is refused before anything else is checked.
 
 ### M7 — Reminders, admin, phone
-Reminder emails (class in 30 minutes, homework due in 24 hours) via a protected
-cron route, remaining admin pages (reviews, users, courses), phone layouts for
-every page, Playwright end-to-end test of the full flow (the SSLCommerz step
-is stubbed in CI, because the sandbox page and IPN can't be driven from GitHub
-Actions).
+
+- [ ] Reminders route protected by a secret bearer token (called by cron-job.org)
+- [ ] Reminder emails: class in 30 minutes, homework due in 24 hours
+- [ ] Remaining admin pages: reviews, users, courses
+- [ ] Phone layouts for every page (390px)
+- [ ] Playwright end-to-end test in CI (SSLCommerz step stubbed)
+- [ ] M7 gate passed and defence briefing written
+
 **Done when:** every page works at 390px; the end-to-end test passes in CI.
 
 ### M8 — Own whiteboard server (optional)
-Self-hosted tldraw sync (e.g. Cloudflare) that checks a signed token from the app
-before letting anyone into a room.
-**Done when:** the board cannot be opened without a valid pass.
-If time runs short, skip it: the hosted sync with the keyed room id still works.
+
+- [ ] Self-hosted tldraw sync server (for example on Cloudflare)
+- [ ] Signed pass from the app, checked before joining a room
+- [ ] M8 gate passed and defence briefing written
+
+**Done when:** the board cannot be opened without a valid pass. If time runs
+short, skip it: the hosted sync with the keyed room id still works.
 
 ### M9 — Report & defence
-Update report Chapters 3–6 and the four diagrams (one app instead of two, room
-limit instead of session type, seat hold, SSLCommerz instead of Stripe, tests),
-note that going live needs a fixed server IP for SSLCommerz refunds, update the
-defence page,
-re-run Turnitin.
-State **tutor payouts as out of scope** (the platform collects payments; paying
-tutors out is future work). Include **v1-vs-v2 evidence** collected from M1
-onwards: number of rule tests, the seat-race test result, page speed.
+
+- [ ] Update report Chapters 3–6 (one app, room limit, seat hold, SSLCommerz, tests)
+- [ ] Redraw the four diagrams
+- [ ] v1-vs-v2 evidence: number of rule tests, seat-race result, page speed (collected from M1 onwards)
+- [ ] State the limits: tutor payouts are future work; refunds need a fixed IP to go live
+- [ ] Update the defence page
+- [ ] Re-run Turnitin
+- [ ] Hand report v2 to the supervisor
+
 **Done when:** report v2 is ready for the supervisor.
 
-## 7. Rules for every milestone
+## 7. How we work
 
-- Start with a short plan and wait for **approve**.
-- End with: tests passing, typecheck and build clean, deployed, and a
-  plain-language defence briefing.
-- Secrets never in `NEXT_PUBLIC_` variables; never commit `.env`.
-- Rules live in `src/server` and are checked on the server.
-- Every screen follows the **Chalkboard** look (page "D1 · Chalkboard" on the second canvas below). The first Option C (Night) mockups are kept only as layout references:
-  https://claude.ai/artifact/2kNv8VT3z5ixnrwqGAKbsJ
-  The v2 booking screens (seat hold, pay, cancel with refund preview, room limit)
-  are on a second canvas: https://claude.ai/artifact/UJqjjWHzm9nxuaMH6i9gXU
-  The written design rules: https://claude.ai/artifact/9EJhkKYWaD64tWw4y7rhk8
-- **Where a mockup and a rule disagree, the rule wins.** The first mockups still
-  show "group", "Waiting" and pay-after-booking; v2 has none of these.
+- **Plan first:** start with a short plan and wait for **approve**.
+- **Guide me:** the user does each step and says "done"; Claude reviews and says
+  exactly what to fix.
+- **End each piece of work** with tests passing, typecheck and build clean,
+  deployed, and a plain-language defence briefing.
+- **Design:** every screen follows Chalkboard ([`DESIGN.md`](DESIGN.md)).
+  Where a mockup and a written rule disagree, **the rule wins**. Older mockups
+  still show "group", "Waiting" and pay-after-booking; v2 has none of these.
 - **Time:** store every time in UTC; show every time in Bangladesh time
   (Asia/Dhaka). The 24-hour refund rule, the class lock and the join window are
   all tested against this.
+- **Git:** commit straight to `main`. `docs/` is committed; `CLAUDE.md` and
+  `.env` never are.
+
+**Security rules**
+
+- Secrets only in server environment variables, never in a `NEXT_PUBLIC_` one.
+  Public by design: Cloudinary cloud name and unsigned preset, tldraw licence
+  key, app URL.
+- Every database read uses an explicit `select`, so password hashes and private
+  emails never leak.
+- Sign-up allows only STUDENT or TUTOR; ADMIN is made by the seed script.
+  Nobody changes their own role or status through the login API.
+- Better Auth: the OAuth state cookie has its **own name**; no `oAuthProxy`
+  plugin. (In v1 the shared name logged people out after Google sign-in.)
+- The cron route checks a secret bearer token.
+- The payment routes trust only the Validation API's answer, never the posted
+  fields. The SSLCommerz store password is a server secret.
 
 ## 8. Copying code from Claude chat
 
