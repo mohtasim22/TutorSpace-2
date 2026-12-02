@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { Logo } from "@/components/logo";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
 export default function Home() {
@@ -8,14 +8,20 @@ export default function Home() {
       <Logo />
       <h1 className="text-5xl leading-[1.05] font-extrabold tracking-tight sm:text-6xl">
         Sit in a real class.{" "}
-        <span className="text-primary underline decoration-4 underline-offset-8">From home.</span>
+        <span className="text-primary underline decoration-4 underline-offset-8">
+          From home.
+        </span>
       </h1>
       <p className="max-w-xl text-lg text-muted-foreground">
-        TutorSpace 2.0 is being rebuilt. Sign-in and dashboards arrive in the next stages.
+        TutorSpace 2.0 is being rebuilt. Accounts are open; classes arrive in
+        the next stages.
       </p>
-      <div>
+      <div className="flex flex-wrap gap-3">
         <Button asChild size="lg">
-          <Link href="/styleguide">See the design system</Link>
+          <Link href="/sign-up">Create an account</Link>
+        </Button>
+        <Button asChild size="lg" variant="secondary">
+          <Link href="/sign-in">Sign in</Link>
         </Button>
       </div>
     </main>
