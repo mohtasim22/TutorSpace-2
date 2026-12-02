@@ -87,3 +87,14 @@ model Verification {
   @@index([identifier])
   @@map("verification")
 }
+
+
+// Login rate limits, kept in the database because serverless functions share no memory.
+model RateLimit {
+  id          String @id
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+
+  @@map("rateLimit")
+}

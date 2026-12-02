@@ -57,6 +57,12 @@ export function SignInForm() {
           required
         />
       </Field>
+      <Link
+        href="/forgot-password"
+        className="-mt-3 inline-flex min-h-11 items-center self-end text-sm font-semibold text-primary hover:underline"
+      >
+        Forgot password?
+      </Link>
 
       {error && <FieldError>{error}</FieldError>}
 
