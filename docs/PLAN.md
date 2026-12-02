@@ -17,9 +17,9 @@ built · 5 Data model compared with v1 · 6 Milestones · 7 How we work ·
 
 ## 1. Status
 
-- **Now:** M1 · Foundation. Stages 1–3, the first deploy and Stage 4a (email
-  login and roles, live on Vercel) are done.
-- **Next:** Stage 4b, Google sign-in.
+- **Now:** M1 · Foundation. Stages 1–3, the first deploy, Stage 4a (email
+  login and roles) and Stage 4b (Google sign-in) are done and live.
+- **Next:** Stage 4c, email sending and password reset.
 - **Progress:** tick steps in [§6](#6-milestones) here and on the
   [TutorSpace Walkthrough](https://claude.ai/artifact/BjkWpW1EjkBRHQiawbf2pj)
   page, which shows the progress bar. Both are updated after each review.
@@ -225,7 +225,7 @@ role-based page shells, CI checks.
 **Stage 4: login**
 - [x] 4a: email sign-up and sign-in with student or tutor role, first migration
 - [x] 4a: reviewed, Vercel secrets set, live sign-up works
-- [ ] 4b: Continue with Google + role choice for new Google users
+- [x] 4b: Continue with Google (role chosen on the sign-up page)
 - [ ] 4c: email sending (Nodemailer) and password reset; decide on email verification
 - [ ] 4d: admin account made by a seed script (`npm run seed:admin`)
 
