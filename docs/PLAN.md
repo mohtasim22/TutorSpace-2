@@ -17,12 +17,12 @@ built · 5 Data model compared with v1 · 6 Milestones · 7 How we work ·
 
 ## 1. Status
 
-- **Now:** M1 · Foundation. Stages 1–5 and the first deploy are done and live:
-  login with email and Google, password reset, rate limits, the admin seed
-  script, and the student, tutor and admin areas guarded on the server by
-  `requireRole()`.
-- **Next:** Stage 6, Vitest rule tests and GitHub Actions CI on a Neon `test`
-  branch.
+- **Now:** M1 · Foundation. Stages 1–6 are done and live: login with email and
+  Google, password reset, rate limits, the admin seed script, the student,
+  tutor and admin areas guarded on the server by `requireRole()`, and 9 rule
+  tests run by GitHub Actions CI on every push (Neon `test` branch).
+- **Next:** register the SSLCommerz sandbox store (approval can take days),
+  then the M1 gate.
 - **Progress:** tick steps in [§6](#6-milestones) here and on the
   [TutorSpace Walkthrough](https://claude.ai/artifact/BjkWpW1EjkBRHQiawbf2pj)
   page, which shows the progress bar. Both are updated after each review.
@@ -234,7 +234,7 @@ role-based page shells, CI checks.
 
 **Stages 5–6: shells and checks**
 - [x] Stage 5: student, tutor and admin page shells with a server-side `requireRole()`
-- [ ] Stage 6: Vitest + GitHub Actions CI on a Neon `test` branch
+- [x] Stage 6: Vitest + GitHub Actions CI on a Neon `test` branch
 - [ ] Register the SSLCommerz sandbox store (approval can take days)
 - [ ] M1 gate passed and defence briefing written
 
