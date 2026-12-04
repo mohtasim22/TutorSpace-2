@@ -1,5 +1,5 @@
 "use client";
-
+import Link from "next/link";
 import { startTransition, useActionState } from "react";
 import { saveProfileAction, type ProfileFormState } from "@/app/(tutor)/tutor/profile/actions";
 import { Button } from "@/components/ui/button";
@@ -72,13 +72,17 @@ export function TutorProfileForm({ initial, isNew }: { initial: Values; isNew: b
         <FieldError>{fieldError("subjects")}</FieldError>
       </fieldset>
 
-      {state?.ok === false && <FieldError>{state.message}</FieldError>}
       {state?.ok && <p className="font-semibold text-success">Saved.</p>}
 
-      <div>
+            <div className="flex flex-wrap gap-3">
         <Button type="submit" size="lg" disabled={pending}>
           {pending ? "Saving…" : isNew ? "Send for approval" : "Save profile"}
         </Button>
+        {!isNew && (
+          <Button asChild size="lg" variant="ghost">
+            <Link href="/tutor/profile">Cancel</Link>
+          </Button>
+        )}
       </div>
     </form>
   );

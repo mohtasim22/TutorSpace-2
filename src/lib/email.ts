@@ -57,3 +57,59 @@ export function resetPasswordEmail(name: string, url: string) {
 </div>`,
     };
 }
+
+
+// The Chalkboard frame shared by the emails below. Everything put in it must already be escaped.
+function emailFrame(body: string) {
+    return `
+<div style="background:#0f1714;padding:32px 16px;font-family:Arial,sans-serif;color:#f3f1e7">
+  <div style="max-width:480px;margin:0 auto;background:#1a2721;border-radius:10px;padding:28px">
+    <p style="margin:0 0 20px;font-size:20px;font-weight:bold">tutor<span style="color:#f4d35e">space</span></p>
+    ${body}
+  </div>
+</div>`;
+}
+
+function emailButton(label: string, url: string) {
+    return `<a href="${escapeHtml(url)}" style="display:inline-block;background:#f4d35e;color:#0f1714;font-weight:bold;text-decoration:none;padding:12px 20px;border-radius:6px">${label}</a>`;
+}
+
+export function tutorApprovedEmail(name: string, url: string) {
+    return {
+        subject: "Your TutorSpace tutor profile is approved",
+        text: [
+            `Hi ${name},`,
+            "",
+            "An admin has approved your tutor profile.",
+            "Students can now find you, and you can create courses and classes:",
+            url,
+        ].join("\n"),
+        html: emailFrame(`
+    <p style="margin:0 0 12px">Hi ${escapeHtml(name)},</p>
+    <p style="margin:0 0 20px;color:#b9c7be">An admin has approved your tutor profile. Students can now find you, and you can create courses and classes.</p>
+    ${emailButton("Open TutorSpace", url)}`),
+    };
+}
+
+// Used both for a new profile that is not approved and for an approval that is withdrawn.
+export function tutorRejectedEmail(name: string, reason: string, url: string) {
+    return {
+        subject: "Your TutorSpace tutor profile needs changes",
+        text: [
+            `Hi ${name},`,
+            "",
+            "An admin has reviewed your tutor profile, and it is not approved at the moment. Their reason:",
+            "",
+            reason,
+            "",
+            "Fix your profile and save it, and it goes back for review:",
+            url,
+        ].join("\n"),
+        html: emailFrame(`
+    <p style="margin:0 0 12px">Hi ${escapeHtml(name)},</p>
+    <p style="margin:0 0 12px;color:#b9c7be">An admin has reviewed your tutor profile, and it is not approved at the moment. Their reason:</p>
+    <p style="margin:0 0 20px;padding:12px 16px;background:#2a3a32;border-radius:6px;white-space:pre-line">${escapeHtml(reason)}</p>
+    <p style="margin:0 0 20px;color:#b9c7be">Fix your profile and save it, and it goes back for review.</p>
+    ${emailButton("Edit your profile", url)}`),
+    };
+}

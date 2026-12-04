@@ -3,7 +3,10 @@ import { AppShell, ShellLoading, type NavItem } from "@/components/shell/app-she
 import { requireRole } from "@/server/auth/session";
 
 // Every page in this group is for admins only. Links are added here as pages are built.
-const NAV: NavItem[] = [{ href: "/admin", label: "Home" }];
+const NAV: NavItem[] = [
+  { href: "/admin", label: "Home" },
+  { href: "/admin/tutors", label: "Tutors" },
+];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   // Who is signed in is only known per request, so it is read inside Suspense.

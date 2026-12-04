@@ -17,10 +17,15 @@ export default async function TutorHomePage() {
       <h1 className="text-4xl font-extrabold tracking-tight">
         {greeting()}, {user.name.split(" ")[0]}.
       </h1>
-      <TutorStatusCard status={profile?.status ?? null} reviewNote={profile?.reviewNote} />
+      <TutorStatusCard
+        status={profile?.status ?? null}
+        reviewNote={profile?.reviewNote}
+      />
       <div>
         <Button asChild size="lg" variant={profile ? "secondary" : "default"}>
-          <Link href="/tutor/profile">{profile ? "Edit your profile" : "Write your profile"}</Link>
+          <Link href={profile ? "/tutor/profile" : "/tutor/profile/edit"}>
+            {profile ? "See your profile" : "Write your profile"}
+          </Link>
         </Button>
       </div>
     </>

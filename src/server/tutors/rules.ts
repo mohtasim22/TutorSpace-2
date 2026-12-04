@@ -31,3 +31,34 @@ export type TutorProfileInput = z.infer<typeof tutorProfileSchema>;
 export function statusAfterSave(current: TutorStatus | null): TutorStatus {
   return current === "APPROVED" ? "APPROVED" : "PENDING";
 }
+
+
+// What an admin sends when reviewing a tutor. A rejection must say why,
+// because the tutor reads the reason and needs to know what to fix.
+const reviewFields = {
+  profileId: z.string().min(1),
+  // When the admin opened the profile. If the tutor saved changes since then, the decision is refused.
+  seenAt: z.iso.datetime(),
+};
+
+export const tutorReviewSchema = z.discriminatedUnion("decision", [
+  z.object({ ...reviewFields, decision: z.literal("APPROVE") }),
+  z.object({
+    ...reviewFields,
+    decision: z.literal("REJECT"),
+    note: z
+      .string()
+      .trim()
+      .min(10, "Tell the tutor what to fix: at least 10 characters.")
+      .max(500, "At most 500 characters."),
+  }),
+]);
+
+export type TutorReview = z.infer<typeof tutorReviewSchema>;
+
+// Which statuses each decision can start from: a waiting profile can be approved or
+// rejected, and an approved tutor can lose approval. A rejected profile waits for the
+// tutor to fix it and save, which sends it back as PENDING.
+export function reviewableStatuses(decision: TutorReview["decision"]): TutorStatus[] {
+  return decision === "APPROVE" ? ["PENDING"] : ["PENDING", "APPROVED"];
+}
