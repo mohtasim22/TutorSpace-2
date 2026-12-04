@@ -22,7 +22,9 @@ built · 5 Data model compared with v1 · 6 Milestones · 7 How we work ·
   tutor and admin areas guarded on the server by `requireRole()`, 9 rule tests
   run by GitHub Actions CI on every push (Neon `test` branch), and the
   SSLCommerz sandbox store. Briefing: [M1-foundation](briefings/M1-foundation.md).
-- **Now:** M2 · Tutors & classes.
+- **Now:** M2 · Tutors & classes. 2a is done (tables for tutor profiles,
+  courses and classes, with database CHECK rules; Dhaka time and taka
+  helpers; 17 tests). Next: 2b, the tutor profile page.
 - **Progress:** tick steps in [§6](#6-milestones) here and on the
   [TutorSpace Walkthrough](https://claude.ai/artifact/BjkWpW1EjkBRHQiawbf2pj)
   page, which shows the progress bar. Both are updated after each review.
@@ -243,7 +245,7 @@ dashboard.
 
 ### M2 — Tutors & classes
 
-- [ ] 2a: tables for tutor profiles, courses and classes; Dhaka time helpers + tests
+- [x] 2a: tables for tutor profiles, courses and classes; Dhaka time helpers + tests
 - [ ] 2b: tutor profile (subjects, headline, bio) with approval status
 - [ ] 2c: admin approves or rejects new tutors, with an email
 - [ ] 2d: courses (create, edit, archive)
