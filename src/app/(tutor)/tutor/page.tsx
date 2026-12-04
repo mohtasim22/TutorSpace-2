@@ -1,26 +1,28 @@
 import type { Metadata } from "next";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { TutorStatusCard } from "@/components/tutor/status-card";
 import { greeting } from "@/lib/time";
 import { requireRole } from "@/server/auth/session";
+import { getMyTutorProfile } from "@/server/tutors/profile";
 
 export const metadata: Metadata = { title: "Home · TutorSpace" };
 
 export default async function TutorHomePage() {
   // The layout checks too, but every page checks for itself (see the student home).
   const user = await requireRole("TUTOR");
+  const profile = await getMyTutorProfile();
   return (
     <>
       <h1 className="text-4xl font-extrabold tracking-tight">
         {greeting()}, {user.name.split(" ")[0]}.
       </h1>
-      <Empty className="bg-card">
-        <EmptyHeader>
-          <EmptyTitle className="text-xl font-bold">No classes yet</EmptyTitle>
-          <EmptyDescription className="text-base">
-            Classes you create will show here, with how many seats are taken.
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
+      <TutorStatusCard status={profile?.status ?? null} reviewNote={profile?.reviewNote} />
+      <div>
+        <Button asChild size="lg" variant={profile ? "secondary" : "default"}>
+          <Link href="/tutor/profile">{profile ? "Edit your profile" : "Write your profile"}</Link>
+        </Button>
+      </div>
     </>
   );
 }
