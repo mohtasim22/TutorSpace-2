@@ -4,6 +4,7 @@
 |---|---|
 | [`PLAN.md`](PLAN.md) | The plan: status, product rules, how it is built, data model, milestones M1–M9 with tick lists, how we work |
 | [`DESIGN.md`](DESIGN.md) | The Chalkboard design rules: colours, type, shapes, components, writing |
+| [`briefings/`](briefings/) | Defence briefings, one per milestone: what was built, how and why, likely questions |
 
 ## Links
 
