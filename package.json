@@ -15,7 +15,8 @@
     "vercel-build": "prisma migrate deploy && next build",
     "seed:admin": "tsx scripts/seed-admin.ts",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "check:sslcommerz": "tsx scripts/check-sslcommerz.ts"
   },
   "dependencies": {
     "@prisma/adapter-neon": "^7.10.1",
