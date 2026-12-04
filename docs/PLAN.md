@@ -243,15 +243,28 @@ dashboard.
 
 ### M2 — Tutors & classes
 
-- [ ] Tutor profile
-- [ ] Admin approves new tutors
-- [ ] Courses
-- [ ] Classes with a room limit (price at least ৳10)
-- [ ] Class lock rules on the server
-- [ ] Tutor search with filters
-- [ ] Public tutor page with open classes (seats left or Full)
-- [ ] Rule tests for the class lock (UTC stored, Asia/Dhaka shown)
+- [ ] 2a: tables for tutor profiles, courses and classes; Dhaka time helpers + tests
+- [ ] 2b: tutor profile (subjects, headline, bio) with approval status
+- [ ] 2c: admin approves or rejects new tutors, with an email
+- [ ] 2d: courses (create, edit, archive)
+- [ ] 2e: classes with a room limit, the lock rules and rule tests
+- [ ] 2f: find a tutor (filters) and the public tutor page with upcoming classes
 - [ ] M2 gate passed and defence briefing written
+
+**Decisions (approved 2026-12-04)**
+
+| Topic | Decision |
+|---|---|
+| Tables | `TutorProfile` (status PENDING / APPROVED / REJECTED, review note), `Course` (ACTIVE / ARCHIVED), `ClassSlot` (`startsAt`, `endsAt` in UTC, `capacity`, `priceBdt`) |
+| Dropped from v1 | `hourly_rate` (the price is on each class), `date` (`startsAt` holds it), `session_type`, `meeting_link` |
+| Approval | Only APPROVED tutors create classes or appear in search |
+| Subjects | A fixed list in code, so filters are reliable |
+| Limits | Class length 15 min to 4 h; room limit 1 to 50; price ৳10 to ৳50,000, whole taka |
+| Times | Typed in Dhaka time, stored in UTC (Dhaka is a fixed +6:00), shown as "Fri 13 · 6:00 pm" |
+| Ownership | Tutor id from the session, never the form; a class only on the tutor's own course |
+| Lock | No edit or delete after the start; never moved into the past |
+| Waits for M3a | "Capacity not below seats taken" and "no delete with bookings or payment history" need the Booking table |
+| Not now | Profile photo (initials are shown); maybe M7 |
 
 **Done when:** a tutor creates a 5-seat class; a student finds it on the tutor's
 profile; editing a started class is refused by the server.
