@@ -17,12 +17,12 @@ built · 5 Data model compared with v1 · 6 Milestones · 7 How we work ·
 
 ## 1. Status
 
-- **Now:** M1 · Foundation. Stages 1–6 are done and live: login with email and
+- **Done:** M1 · Foundation (gate passed 2026-12-04): login with email and
   Google, password reset, rate limits, the admin seed script, the student,
-  tutor and admin areas guarded on the server by `requireRole()`, and 9 rule
-  tests run by GitHub Actions CI on every push (Neon `test` branch). The
-  SSLCommerz sandbox store is registered and its credentials checked.
-- **Next:** the M1 gate (final check of everything in M1).
+  tutor and admin areas guarded on the server by `requireRole()`, 9 rule tests
+  run by GitHub Actions CI on every push (Neon `test` branch), and the
+  SSLCommerz sandbox store. Briefing: [M1-foundation](briefings/M1-foundation.md).
+- **Now:** M2 · Tutors & classes.
 - **Progress:** tick steps in [§6](#6-milestones) here and on the
   [TutorSpace Walkthrough](https://claude.ai/artifact/BjkWpW1EjkBRHQiawbf2pj)
   page, which shows the progress bar. Both are updated after each review.
@@ -236,7 +236,7 @@ role-based page shells, CI checks.
 - [x] Stage 5: student, tutor and admin page shells with a server-side `requireRole()`
 - [x] Stage 6: Vitest + GitHub Actions CI on a Neon `test` branch
 - [x] Register the SSLCommerz sandbox store (`npm run check:sslcommerz`)
-- [ ] M1 gate passed and defence briefing written
+- [x] M1 gate passed and defence briefing written ([briefing](briefings/M1-foundation.md))
 
 **Done when:** you can sign in as each role on the live site and see an empty
 dashboard.
