@@ -22,16 +22,14 @@ built · 5 Data model compared with v1 · 6 Milestones · 7 How we work ·
   tutor and admin areas guarded on the server by `requireRole()`, 9 rule tests
   run by GitHub Actions CI on every push (Neon `test` branch), and the
   SSLCommerz sandbox store. Briefing: [M1-foundation](briefings/M1-foundation.md).
-- **Now:** M2 · Tutors & classes. 2a is done (tables for tutor profiles,
-  courses and classes, with database CHECK rules; Dhaka time and taka
-  helpers). 2b is done (tutor profile sent for approval, a view page and
-  an edit page). 2c is done (the admin approves or rejects with a reason;
-  the tutor is emailed). 2d is done (approved tutors create, edit and
-  archive their own courses; never deleted). 2e is done (classes with a
-  room limit, typed in Dhaka time, locked from their start). 2f is done
-  (Find a tutor by subject and words, and a public tutor page with active
-  courses and upcoming classes; only approved tutors and public fields;
-  60 tests). Next: the M2 gate (live checks and the M2 briefing).
+- **Done:** M2 · Tutors & classes (gate passed 2026-12-05): tutor profiles
+  approved by an admin (with an email), courses (archived, never deleted),
+  classes with a room limit and a price, typed in Dhaka time and locked from
+  their start, and a public Find a tutor with tutor pages. 61 rule tests. The
+  live gate found and fixed one bug (the lock message for a stale edit form).
+  Briefing: [M2-tutors-and-classes](briefings/M2-tutors-and-classes.md).
+- **Now:** M3a · Booking & payment. Next: the M3a plan (stages and
+  decisions), approved before any code.
 - **Progress:** tick steps in [§6](#6-milestones) here and on the
   [TutorSpace Walkthrough](https://claude.ai/artifact/BjkWpW1EjkBRHQiawbf2pj)
   page, which shows the progress bar. Both are updated after each review.
@@ -272,7 +270,7 @@ dashboard.
 - [x] 2d: courses (create, edit, archive)
 - [x] 2e: classes with a room limit, the lock rules and rule tests
 - [x] 2f: find a tutor (filters) and the public tutor page with upcoming classes
-- [ ] M2 gate passed and defence briefing written
+- [x] M2 gate passed and defence briefing written ([briefing](briefings/M2-tutors-and-classes.md))
 
 **Decisions (approved 2026-12-04)**
 
