@@ -5,9 +5,9 @@ import { requireRole } from "@/server/auth/session";
 // Every page in this group is for tutors only. Links are added here as pages are built.
 const NAV: NavItem[] = [
   { href: "/tutor", label: "Home" },
+  { href: "/tutor/courses", label: "Courses" },
   { href: "/tutor/profile", label: "Profile" },
 ];
-
 export default function TutorLayout({ children }: { children: React.ReactNode }) {
   // Who is signed in is only known per request, so it is read inside Suspense.
   return (
