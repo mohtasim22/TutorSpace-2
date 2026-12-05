@@ -26,7 +26,8 @@ built · 5 Data model compared with v1 · 6 Milestones · 7 How we work ·
   courses and classes, with database CHECK rules; Dhaka time and taka
   helpers). 2b is done (tutor profile sent for approval, a view page and
   an edit page). 2c is done (the admin approves or rejects with a reason;
-  the tutor is emailed; 32 tests). Next: 2d, courses.
+  the tutor is emailed). 2d is done (approved tutors create, edit and
+  archive their own courses; never deleted; 39 tests). Next: 2e, classes.
 - **Progress:** tick steps in [§6](#6-milestones) here and on the
   [TutorSpace Walkthrough](https://claude.ai/artifact/BjkWpW1EjkBRHQiawbf2pj)
   page, which shows the progress bar. Both are updated after each review.
@@ -250,7 +251,7 @@ dashboard.
 - [x] 2a: tables for tutor profiles, courses and classes; Dhaka time helpers + tests
 - [x] 2b: tutor profile (subjects, headline, bio) with approval status
 - [x] 2c: admin approves or rejects new tutors, with an email
-- [ ] 2d: courses (create, edit, archive)
+- [x] 2d: courses (create, edit, archive)
 - [ ] 2e: classes with a room limit, the lock rules and rule tests
 - [ ] 2f: find a tutor (filters) and the public tutor page with upcoming classes
 - [ ] M2 gate passed and defence briefing written
