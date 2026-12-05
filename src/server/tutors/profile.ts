@@ -6,6 +6,7 @@ import { statusAfterSave, tutorProfileSchema } from "@/server/tutors/rules";
 
 // Fields a tutor sees on their own profile page.
 const ownProfileSelect = {
+  id: true,
   displayName: true,
   headline: true,
   bio: true,
