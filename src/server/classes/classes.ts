@@ -83,14 +83,15 @@ async function changeableClass(classId: string, tutorId: string, now: Date): Pro
 
 export async function updateClass(classId: string, input: unknown, now = new Date()): Promise<ClassResult> {
   const tutorId = await approvedTutorId();
-  if (!tutorId) return NOT_APPROVED;
+    if (!tutorId) return NOT_APPROVED;
+  // The lock first: a started class says so, whatever the form holds (a form opened before
+  // the start still sends the old start time, which is now in the past).
+  const found = await changeableClass(classId, tutorId, now);
+  if (!found.ok) return found;
   const parsed = classSchema.safeParse(input);
   if (!parsed.success) return fail("Please fix the marked fields.", z.flattenError(parsed.error).fieldErrors);
   // A class can't be moved into the past.
   if (hasStarted(parsed.data.startsAt, now)) return IN_THE_PAST;
-
-  const found = await changeableClass(classId, tutorId, now);
-  if (!found.ok) return found;
   // The lock is also part of the update itself: it only matches the tutor's class while it
   // has not started, so nothing can change it after the start, even a request mid-way.
   // (From M3a: the room limit may not go below the seats already taken.)

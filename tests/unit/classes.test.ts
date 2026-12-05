@@ -126,7 +126,13 @@ describe("updateClass", () => {
     });
     expect(db.classSlot.updateMany).not.toHaveBeenCalled();
   });
-
+    it("says the class has started even when the form still sends its old start time", async () => {
+    // The real case: the tutor opened the edit page before the start and saves after it.
+    db.classSlot.findFirst.mockResolvedValue({ courseId: "course1", startsAt: new Date("2026-12-11T03:30:00Z") });
+    const result = await updateClass("class1", { ...valid, startsAt: "2026-12-11T09:30" }, now);
+    expect(result).toMatchObject({ ok: false, message: "This class has started, so it can't be changed or deleted." });
+    expect(db.classSlot.updateMany).not.toHaveBeenCalled();
+  });
   it("refuses to move a class into the past", async () => {
     const result = await updateClass("class1", { ...valid, startsAt: "2026-12-10T18:00" }, now);
     expect(result).toMatchObject({ ok: false, fieldErrors: { startsAt: ["Pick a time in the future."] } });
