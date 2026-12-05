@@ -167,6 +167,20 @@ tests/          rule tests (Vitest) + browser tests (Playwright)
 Pages and server actions call `src/server` directly. Files in `src/server` start
 with `import "server-only"`.
 
+**Private pages (student, tutor, admin)**
+
+- A bracketed folder such as `(tutor)` only shares a layout; it adds nothing to
+  the address. Each role's pages sit in a plain folder inside it, for example
+  `(tutor)/tutor/courses/page.tsx` → `/tutor/courses`.
+- Every private `page.tsx` gets a `loading.tsx` beside it (one line:
+  `export { PageLoading as default } from "@/components/shell/page-loading";`).
+  Moving between pages does not redraw the layout, so the layout's `<Suspense>`
+  does not cover the page; without `loading.tsx` the old page freezes while the
+  server checks the session, and Next.js warns ("uncached data during
+  prerendering or a navigation").
+- Every page still calls `requireRole()` itself; the layout's check is not
+  enough on its own.
+
 **Environments**
 
 | Where | Database (Neon branch) |
