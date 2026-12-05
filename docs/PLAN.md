@@ -27,7 +27,9 @@ built · 5 Data model compared with v1 · 6 Milestones · 7 How we work ·
   helpers). 2b is done (tutor profile sent for approval, a view page and
   an edit page). 2c is done (the admin approves or rejects with a reason;
   the tutor is emailed). 2d is done (approved tutors create, edit and
-  archive their own courses; never deleted; 39 tests). Next: 2e, classes.
+  archive their own courses; never deleted). 2e is done (classes with a
+  room limit, typed in Dhaka time, locked from their start; 54 tests).
+  Next: 2f, find a tutor and the public tutor page.
 - **Progress:** tick steps in [§6](#6-milestones) here and on the
   [TutorSpace Walkthrough](https://claude.ai/artifact/BjkWpW1EjkBRHQiawbf2pj)
   page, which shows the progress bar. Both are updated after each review.
@@ -266,7 +268,7 @@ dashboard.
 - [x] 2b: tutor profile (subjects, headline, bio) with approval status
 - [x] 2c: admin approves or rejects new tutors, with an email
 - [x] 2d: courses (create, edit, archive)
-- [ ] 2e: classes with a room limit, the lock rules and rule tests
+- [x] 2e: classes with a room limit, the lock rules and rule tests
 - [ ] 2f: find a tutor (filters) and the public tutor page with upcoming classes
 - [ ] M2 gate passed and defence briefing written
 
