@@ -5,6 +5,7 @@ import { TutorStatusCard } from "@/components/tutor/status-card";
 import { greeting } from "@/lib/time";
 import { requireRole } from "@/server/auth/session";
 import { getMyTutorProfile } from "@/server/tutors/profile";
+import { pageNow } from "@/server/time";
 
 export const metadata: Metadata = { title: "Home · TutorSpace" };
 
@@ -15,7 +16,7 @@ export default async function TutorHomePage() {
   return (
     <>
       <h1 className="text-4xl font-extrabold tracking-tight">
-        {greeting()}, {user.name.split(" ")[0]}.
+        {greeting(await pageNow())}, {user.name.split(" ")[0]}.
       </h1>
       <TutorStatusCard
         status={profile?.status ?? null}

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { greeting } from "@/lib/time";
 import { requireRole } from "@/server/auth/session";
+import { pageNow } from "@/server/time";
 import { countUsersByRole } from "@/server/admin/stats";
 
 export const metadata: Metadata = { title: "Admin · TutorSpace" };
@@ -16,7 +17,7 @@ export default async function AdminHomePage() {
   return (
     <>
       <h1 className="text-4xl font-extrabold tracking-tight">
-        {greeting()}, {user.name.split(" ")[0]}.
+        {greeting(await pageNow())}, {user.name.split(" ")[0]}.
       </h1>
       <section aria-label="Accounts" className="grid gap-4 sm:grid-cols-3">
         {tiles.map((tile) => (

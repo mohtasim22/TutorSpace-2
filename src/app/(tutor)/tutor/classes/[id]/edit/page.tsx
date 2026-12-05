@@ -7,6 +7,7 @@ import { requireRole } from "@/server/auth/session";
 import { getMyClass } from "@/server/classes/classes";
 import { hasStarted } from "@/server/classes/rules";
 import { getMyTutorProfile } from "@/server/tutors/profile";
+import { pageNow } from "@/server/time";
 
 export const metadata: Metadata = { title: "Edit class · TutorSpace" };
 
@@ -15,7 +16,7 @@ export default async function EditClassPage({ params }: { params: Promise<{ id: 
   const { id } = await params;
   const [item, profile] = await Promise.all([getMyClass(id), getMyTutorProfile()]);
   if (!item) notFound();
-  const now = new Date();
+  const now = await pageNow();
   // A started class is locked (the server refuses changes too).
   if (profile?.status !== "APPROVED" || hasStarted(item.startsAt, now)) redirect(`/tutor/courses/${item.courseId}`);
   const minutes = Math.round((item.endsAt.getTime() - item.startsAt.getTime()) / 60_000);

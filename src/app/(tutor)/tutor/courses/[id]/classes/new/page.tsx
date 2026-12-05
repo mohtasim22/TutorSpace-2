@@ -5,6 +5,7 @@ import { toDhakaInput } from "@/lib/time";
 import { requireRole } from "@/server/auth/session";
 import { getMyCourse } from "@/server/courses/courses";
 import { getMyTutorProfile } from "@/server/tutors/profile";
+import { pageNow } from "@/server/time";
 
 export const metadata: Metadata = { title: "New class · TutorSpace" };
 
@@ -23,7 +24,7 @@ export default async function NewClassPage({ params }: { params: Promise<{ id: s
       </div>
       <ClassForm
         courseId={course.id}
-        minStart={toDhakaInput(new Date())}
+        minStart={toDhakaInput(await pageNow())}
         initial={{ title: "", description: "", startsAt: "", durationMinutes: "60", capacity: "", priceBdt: "" }}
       />
     </>

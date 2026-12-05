@@ -7,8 +7,9 @@ import {
 } from "@/components/ui/empty";
 import { greeting } from "@/lib/time";
 import { requireRole } from "@/server/auth/session";
+import { pageNow } from "@/server/time";
 import { Button } from "@/components/ui/button";
-import { Link } from "lucide-react";
+import Link from "next/link";
 
 export const metadata: Metadata = { title: "Home · TutorSpace" };
 
@@ -19,7 +20,7 @@ export default async function StudentHomePage() {
   return (
     <>
       <h1 className="text-4xl font-extrabold tracking-tight">
-        {greeting()}, {user.name.split(" ")[0]}.
+        {greeting(await pageNow())}, {user.name.split(" ")[0]}.
       </h1>
       <Empty className="bg-card">
         <EmptyHeader>

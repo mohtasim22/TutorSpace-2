@@ -10,6 +10,7 @@ import { listCourseClasses } from "@/server/classes/classes";
 import { hasStarted } from "@/server/classes/rules";
 import { getMyCourse } from "@/server/courses/courses";
 import { getMyTutorProfile } from "@/server/tutors/profile";
+import { pageNow } from "@/server/time";
 
 export const metadata: Metadata = { title: "Course · TutorSpace" };
 
@@ -33,7 +34,7 @@ export default async function TutorCoursePage({
   const { saved } = await searchParams;
   const approved = profile?.status === "APPROVED";
   const archived = course.status === "ARCHIVED";
-  const now = new Date();
+  const now = await pageNow();
   const upcoming = classes.filter((c) => !hasStarted(c.startsAt, now));
   const started = classes.filter((c) => hasStarted(c.startsAt, now)).reverse(); // most recent first
 
