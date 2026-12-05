@@ -1,12 +1,14 @@
-// A tutor's profile as students see it. Used on the tutor's own profile page,
-// and later on the public tutor page, so both always show the same thing.
+// A tutor's profile as students see it. Used on the tutor's own profile page and on the
+// public tutor page, so both always show the same thing. On the public page the name is
+// the page's main heading (h1).
 type Profile = { displayName: string; headline: string; bio: string; qualification: string; subjects: string[] };
 
-export function TutorProfileView({ profile }: { profile: Profile }) {
+export function TutorProfileView({ profile, headingLevel = "h2" }: { profile: Profile; headingLevel?: "h1" | "h2" }) {
+  const Heading = headingLevel;
   return (
     <article className="flex max-w-2xl flex-col gap-4 rounded-xl bg-card p-5">
       <div className="flex flex-col gap-1">
-        <h2 className="font-heading text-2xl font-bold">{profile.displayName}</h2>
+                <Heading className="font-heading text-2xl font-bold">{profile.displayName}</Heading>
         <p className="text-muted-foreground">{profile.headline}</p>
       </div>
       <ul aria-label="Subjects" className="flex flex-wrap gap-2">

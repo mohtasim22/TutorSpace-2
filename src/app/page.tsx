@@ -13,14 +13,17 @@ export default function Home() {
         </span>
       </h1>
       <p className="max-w-xl text-lg text-muted-foreground">
-        TutorSpace 2.0 is being rebuilt. Accounts are open; classes arrive in
-        the next stages.
+        Live classes with Bangladeshi tutors. Find a tutor and see their
+        upcoming classes; booking a seat opens soon.
       </p>
       <div className="flex flex-wrap gap-3">
         <Button asChild size="lg">
-          <Link href="/sign-up">Create an account</Link>
+          <Link href="/tutors">Find a tutor</Link>
         </Button>
         <Button asChild size="lg" variant="secondary">
+          <Link href="/sign-up">Create an account</Link>
+        </Button>
+        <Button asChild size="lg" variant="ghost">
           <Link href="/sign-in">Sign in</Link>
         </Button>
       </div>

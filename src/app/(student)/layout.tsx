@@ -3,7 +3,10 @@ import { AppShell, ShellLoading, type NavItem } from "@/components/shell/app-she
 import { requireRole } from "@/server/auth/session";
 
 // Every page in this group is for students only. Links are added here as pages are built.
-const NAV: NavItem[] = [{ href: "/student", label: "Home" }];
+const NAV: NavItem[] = [
+  { href: "/student", label: "Home" },
+  { href: "/tutors", label: "Find a tutor" },
+];
 
 export default function StudentLayout({ children }: { children: React.ReactNode }) {
   // Who is signed in is only known per request, so it is read inside Suspense.

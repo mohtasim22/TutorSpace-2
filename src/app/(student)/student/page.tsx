@@ -1,7 +1,14 @@
 import type { Metadata } from "next";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import { greeting } from "@/lib/time";
 import { requireRole } from "@/server/auth/session";
+import { Button } from "@/components/ui/button";
+import { Link } from "lucide-react";
 
 export const metadata: Metadata = { title: "Home · TutorSpace" };
 
@@ -18,10 +25,16 @@ export default async function StudentHomePage() {
         <EmptyHeader>
           <EmptyTitle className="text-xl font-bold">No classes yet</EmptyTitle>
           <EmptyDescription className="text-base">
-            Classes you book will show here, with a Join button that opens 15 minutes before the start.
+            Classes you book will show here, with a Join button that opens 15
+            minutes before the start.
           </EmptyDescription>
         </EmptyHeader>
       </Empty>
+      <div>
+        <Button asChild size="lg">
+          <Link href="/tutors">Find a tutor</Link>
+        </Button>
+      </div>
     </>
   );
 }

@@ -9,7 +9,11 @@ import { getMyTutorProfile } from "@/server/tutors/profile";
 
 export const metadata: Metadata = { title: "Your profile · TutorSpace" };
 
-export default async function TutorProfilePage({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
+export default async function TutorProfilePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ saved?: string }>;
+}) {
   await requireRole("TUTOR");
   const profile = await getMyTutorProfile();
   // Nothing to show yet: go straight to the form.
@@ -24,12 +28,20 @@ export default async function TutorProfilePage({ searchParams }: { searchParams:
           Profile saved.
         </p>
       )}
-      <TutorStatusCard status={profile.status} reviewNote={profile.reviewNote} />
+      <TutorStatusCard
+        status={profile.status}
+        reviewNote={profile.reviewNote}
+      />
       <TutorProfileView profile={profile} />
-      <div>
+      <div className="flex flex-wrap gap-3">
         <Button asChild size="lg">
           <Link href="/tutor/profile/edit">Edit profile</Link>
         </Button>
+        {profile.status === "APPROVED" && (
+          <Button asChild size="lg" variant="secondary">
+            <Link href={`/tutors/${profile.id}`}>See your public page</Link>
+          </Button>
+        )}
       </div>
     </>
   );
