@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireRole } from "@/server/auth/session";
 import { courseSchema } from "@/server/courses/rules";
+import { approvedTutorId } from "@/server/tutors/approved";
 
 export type CourseResult =
   | { ok: true; id: string }
@@ -15,15 +16,6 @@ const NOT_APPROVED: CourseResult = {
 };
 const NOT_FOUND: CourseResult = { ok: false, message: "Course not found.", fieldErrors: {} };
 
-// The signed-in tutor's profile id, but only if an admin has approved the profile.
-async function approvedTutorId() {
-  const user = await requireRole("TUTOR");
-  const profile = await db.tutorProfile.findUnique({
-    where: { userId: user.id },
-    select: { id: true, status: true },
-  });
-  return profile?.status === "APPROVED" ? profile.id : null;
-}
 
 // The signed-in tutor's own courses: active first, then archived.
 export async function listMyCourses() {

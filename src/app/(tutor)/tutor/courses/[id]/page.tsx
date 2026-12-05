@@ -2,13 +2,22 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { setCourseArchivedAction } from "@/app/(tutor)/tutor/courses/actions";
+import { ClassCard } from "@/components/tutor/class-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { requireRole } from "@/server/auth/session";
+import { listCourseClasses } from "@/server/classes/classes";
+import { hasStarted } from "@/server/classes/rules";
 import { getMyCourse } from "@/server/courses/courses";
 import { getMyTutorProfile } from "@/server/tutors/profile";
 
 export const metadata: Metadata = { title: "Course · TutorSpace" };
+
+const SAVED: Record<string, string> = {
+  "1": "Course saved.",
+  class: "Class saved.",
+  deleted: "Class deleted.",
+};
 
 export default async function TutorCoursePage({
   params,
@@ -19,20 +28,23 @@ export default async function TutorCoursePage({
 }) {
   await requireRole("TUTOR");
   const { id } = await params;
-  const [course, profile] = await Promise.all([getMyCourse(id), getMyTutorProfile()]);
+  const [course, profile, classes] = await Promise.all([getMyCourse(id), getMyTutorProfile(), listCourseClasses(id)]);
   if (!course) notFound();
   const { saved } = await searchParams;
   const approved = profile?.status === "APPROVED";
   const archived = course.status === "ARCHIVED";
+  const now = new Date();
+  const upcoming = classes.filter((c) => !hasStarted(c.startsAt, now));
+  const started = classes.filter((c) => hasStarted(c.startsAt, now)).reverse(); // most recent first
 
   return (
     <>
       <Link href="/tutor/courses" className="self-start font-medium text-muted-foreground hover:text-foreground">
         ← All courses
       </Link>
-      {saved === "1" && (
+      {saved && SAVED[saved] && (
         <p role="status" className="font-semibold text-success">
-          Course saved.
+          {SAVED[saved]}
         </p>
       )}
       <div className="flex flex-col gap-2">
@@ -50,9 +62,14 @@ export default async function TutorCoursePage({
       {approved && (
         <div className="flex flex-wrap gap-3">
           {!archived && (
-            <Button asChild size="lg">
-              <Link href={`/tutor/courses/${course.id}/edit`}>Edit course</Link>
-            </Button>
+            <>
+              <Button asChild size="lg">
+                <Link href={`/tutor/courses/${course.id}/classes/new`}>New class</Link>
+              </Button>
+              <Button asChild size="lg" variant="secondary">
+                <Link href={`/tutor/courses/${course.id}/edit`}>Edit course</Link>
+              </Button>
+            </>
           )}
           <form action={setCourseArchivedAction}>
             <input type="hidden" name="courseId" value={course.id} />
@@ -62,6 +79,39 @@ export default async function TutorCoursePage({
             </Button>
           </form>
         </div>
+      )}
+
+      <section aria-labelledby="upcoming" className="flex max-w-2xl flex-col gap-3">
+        <h2 id="upcoming" className="font-heading text-2xl font-bold">
+          Upcoming classes
+        </h2>
+        {upcoming.length === 0 ? (
+          <p className="rounded-xl bg-card p-5 text-muted-foreground">No upcoming classes.</p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {upcoming.map((item) => (
+              <li key={item.id}>
+                <ClassCard item={item} editable={approved} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {started.length > 0 && (
+        <section aria-labelledby="started" className="flex max-w-2xl flex-col gap-3">
+          <h2 id="started" className="font-heading text-2xl font-bold">
+            Started or finished
+          </h2>
+          <p className="text-muted-foreground">A class locks when it starts, so these can no longer change.</p>
+          <ul className="flex flex-col gap-3">
+            {started.map((item) => (
+              <li key={item.id}>
+                <ClassCard item={item} editable={false} />
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </>
   );

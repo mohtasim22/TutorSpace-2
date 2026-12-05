@@ -1,0 +1,159 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// Stand-ins for the tutor check and the database.
+const db = vi.hoisted(() => ({
+  tutorProfile: { findUnique: vi.fn() },
+  course: { findFirst: vi.fn() },
+  classSlot: { create: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn() },
+}));
+const { requireRole } = vi.hoisted(() => ({ requireRole: vi.fn() }));
+vi.mock("@/server/auth/session", () => ({ requireRole }));
+vi.mock("@/lib/db", () => ({ db }));
+
+import { createClass, deleteClass, updateClass } from "@/server/classes/classes";
+import { classSchema, endTime, hasStarted } from "@/server/classes/rules";
+
+// "Now" in these tests: Fri 11 Dec 2026, 10:00 am in Dhaka (04:00 UTC).
+const now = new Date("2026-12-11T04:00:00Z");
+const valid = {
+  title: "Newton's laws",
+  description: "",
+  startsAt: "2026-12-13T18:00", // Sun 13 Dec, 6:00 pm in Dhaka
+  durationMinutes: "90",
+  capacity: "5",
+  priceBdt: "500",
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  requireRole.mockResolvedValue({ id: "user1", role: "TUTOR" });
+  db.tutorProfile.findUnique.mockResolvedValue({ id: "tutor1", status: "APPROVED" });
+  db.course.findFirst.mockResolvedValue({ id: "course1" });
+  db.classSlot.create.mockResolvedValue({ id: "class1" });
+  // An existing class that starts on Sun 13 Dec, so it has not started yet.
+  db.classSlot.findFirst.mockResolvedValue({ courseId: "course1", startsAt: new Date("2026-12-13T12:00:00Z") });
+  db.classSlot.updateMany.mockResolvedValue({ count: 1 });
+  db.classSlot.deleteMany.mockResolvedValue({ count: 1 });
+});
+
+describe("classSchema", () => {
+  it("reads the form: Dhaka time becomes UTC, numbers are converted, an empty description is none", () => {
+    expect(classSchema.parse(valid)).toEqual({
+      title: "Newton's laws",
+      description: null,
+      startsAt: new Date("2026-12-13T12:00:00Z"),
+      durationMinutes: 90,
+      capacity: 5,
+      priceBdt: 500,
+    });
+  });
+
+  it("keeps the limits: 15 minutes to 4 hours, 1 to 50 seats, ৳10 to ৳50,000 in whole taka", () => {
+    const refused = (change: Partial<typeof valid>) => !classSchema.safeParse({ ...valid, ...change }).success;
+    expect(refused({ durationMinutes: "10" })).toBe(true);
+    expect(refused({ durationMinutes: "241" })).toBe(true);
+    expect(refused({ capacity: "0" })).toBe(true);
+    expect(refused({ capacity: "51" })).toBe(true);
+    expect(refused({ priceBdt: "9" })).toBe(true);
+    expect(refused({ priceBdt: "10.5" })).toBe(true);
+    expect(refused({ priceBdt: "50001" })).toBe(true);
+    expect(refused({ capacity: "1", priceBdt: "10", durationMinutes: "15" })).toBe(false);
+  });
+
+  it("refuses a start that is not a real date and time", () => {
+    expect(classSchema.safeParse({ ...valid, startsAt: "" }).success).toBe(false);
+    expect(classSchema.safeParse({ ...valid, startsAt: "2026-02-30T10:00" }).success).toBe(false);
+  });
+});
+
+describe("the lock", () => {
+  it("locks a class at the exact moment it starts", () => {
+    const start = new Date("2026-12-13T12:00:00Z");
+    expect(hasStarted(start, new Date(start.getTime() - 1))).toBe(false);
+    expect(hasStarted(start, start)).toBe(true);
+  });
+
+  it("works out the end from the start and the length", () => {
+    expect(endTime(new Date("2026-12-13T12:00:00Z"), 90)).toEqual(new Date("2026-12-13T13:30:00Z"));
+  });
+});
+
+describe("createClass", () => {
+  it("creates the class on the tutor's own active course, with the end worked out", async () => {
+    await expect(createClass("course1", valid, now)).resolves.toEqual({ ok: true, id: "class1", courseId: "course1" });
+    expect(db.course.findFirst.mock.calls[0][0].where).toEqual({ id: "course1", tutorId: "tutor1", status: "ACTIVE" });
+    expect(db.classSlot.create.mock.calls[0][0].data).toMatchObject({
+      courseId: "course1",
+      tutorId: "tutor1",
+      endsAt: new Date("2026-12-13T13:30:00Z"),
+    });
+  });
+
+  it("refuses a class in the past", async () => {
+    const result = await createClass("course1", { ...valid, startsAt: "2026-12-11T09:00" }, now);
+    expect(result).toMatchObject({ ok: false, fieldErrors: { startsAt: ["Pick a time in the future."] } });
+    expect(db.classSlot.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses another tutor's course or an archived one", async () => {
+    db.course.findFirst.mockResolvedValue(null);
+    await expect(createClass("course2", valid, now)).resolves.toMatchObject({ ok: false });
+    expect(db.classSlot.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses a tutor who is not approved", async () => {
+    db.tutorProfile.findUnique.mockResolvedValue({ id: "tutor1", status: "REJECTED" });
+    await expect(createClass("course1", valid, now)).resolves.toMatchObject({ ok: false });
+    expect(db.classSlot.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("updateClass", () => {
+  it("puts the lock inside the update: only the tutor's class, only before it starts", async () => {
+    await expect(updateClass("class1", valid, now)).resolves.toMatchObject({ ok: true });
+    expect(db.classSlot.updateMany.mock.calls[0][0].where).toEqual({
+      id: "class1",
+      tutorId: "tutor1",
+      startsAt: { gt: now },
+    });
+  });
+
+  it("refuses to change a class that has started", async () => {
+    db.classSlot.findFirst.mockResolvedValue({ courseId: "course1", startsAt: new Date("2026-12-11T03:30:00Z") });
+    await expect(updateClass("class1", valid, now)).resolves.toMatchObject({
+      ok: false,
+      message: "This class has started, so it can't be changed or deleted.",
+    });
+    expect(db.classSlot.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("refuses to move a class into the past", async () => {
+    const result = await updateClass("class1", { ...valid, startsAt: "2026-12-10T18:00" }, now);
+    expect(result).toMatchObject({ ok: false, fieldErrors: { startsAt: ["Pick a time in the future."] } });
+    expect(db.classSlot.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("refuses if the class starts between the check and the write", async () => {
+    db.classSlot.updateMany.mockResolvedValue({ count: 0 });
+    await expect(updateClass("class1", valid, now)).resolves.toMatchObject({ ok: false });
+  });
+});
+
+describe("deleteClass", () => {
+  it("deletes only the tutor's class, only before it starts", async () => {
+    await expect(deleteClass("class1", now)).resolves.toMatchObject({ ok: true, courseId: "course1" });
+    expect(db.classSlot.deleteMany.mock.calls[0][0].where).toEqual({
+      id: "class1",
+      tutorId: "tutor1",
+      startsAt: { gt: now },
+    });
+  });
+
+  it("refuses a started class and another tutor's class", async () => {
+    db.classSlot.findFirst.mockResolvedValueOnce({ courseId: "course1", startsAt: now });
+    await expect(deleteClass("class1", now)).resolves.toMatchObject({ ok: false });
+    db.classSlot.findFirst.mockResolvedValueOnce(null);
+    await expect(deleteClass("class2", now)).resolves.toMatchObject({ ok: false, message: "Class not found." });
+    expect(db.classSlot.deleteMany).not.toHaveBeenCalled();
+  });
+});
