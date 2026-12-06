@@ -1,11 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Stand-ins for the tutor check and the database.
-const db = vi.hoisted(() => ({
-  tutorProfile: { findUnique: vi.fn() },
-  course: { findFirst: vi.fn() },
-  classSlot: { create: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn() },
-}));
+// Stand-ins for the tutor check and the database. A transaction runs on the same stand-in.
+const db = vi.hoisted(() => {
+  const db = {
+    tutorProfile: { findUnique: vi.fn() },
+    course: { findFirst: vi.fn() },
+    classSlot: { create: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn(), delete: vi.fn() },
+    booking: { count: vi.fn(), deleteMany: vi.fn() },
+    payment: { count: vi.fn() },
+    $queryRaw: vi.fn(),
+    $transaction: vi.fn(),
+  };
+  db.$transaction.mockImplementation((work: (tx: typeof db) => unknown) => work(db));
+  return db;
+});
 const { requireRole } = vi.hoisted(() => ({ requireRole: vi.fn() }));
 vi.mock("@/server/auth/session", () => ({ requireRole }));
 vi.mock("@/lib/db", () => ({ db }));
@@ -33,7 +41,11 @@ beforeEach(() => {
   // An existing class that starts on Sun 13 Dec, so it has not started yet.
   db.classSlot.findFirst.mockResolvedValue({ courseId: "course1", startsAt: new Date("2026-12-13T12:00:00Z") });
   db.classSlot.updateMany.mockResolvedValue({ count: 1 });
-  db.classSlot.deleteMany.mockResolvedValue({ count: 1 });
+  db.classSlot.delete.mockResolvedValue({ id: "class1" });
+  db.booking.count.mockResolvedValue(0);
+  db.booking.deleteMany.mockResolvedValue({ count: 0 });
+  db.payment.count.mockResolvedValue(0);
+  db.$queryRaw.mockResolvedValue([{ id: "class1" }]);
 });
 
 describe("classSchema", () => {
@@ -139,6 +151,26 @@ describe("updateClass", () => {
     expect(db.classSlot.updateMany).not.toHaveBeenCalled();
   });
 
+  it("locks the class row, then refuses a room limit below the seats already taken", async () => {
+    db.booking.count.mockResolvedValue(3);
+    const result = await updateClass("class1", { ...valid, capacity: "2" }, now);
+    expect(result).toMatchObject({
+      ok: false,
+      fieldErrors: { capacity: ["3 seats are already taken, so the room limit can't be lower than 3."] },
+    });
+    expect(db.$queryRaw).toHaveBeenCalled();
+    expect(db.classSlot.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("counts paid seats and holds that haven't run out", async () => {
+    db.booking.count.mockResolvedValue(5);
+    await expect(updateClass("class1", valid, now)).resolves.toMatchObject({ ok: true });
+    expect(db.booking.count.mock.calls[0][0].where).toEqual({
+      classId: "class1",
+      OR: [{ status: "CONFIRMED" }, { status: "HELD", holdExpiresAt: { gt: now } }],
+    });
+  });
+
   it("refuses if the class starts between the check and the write", async () => {
     db.classSlot.updateMany.mockResolvedValue({ count: 0 });
     await expect(updateClass("class1", valid, now)).resolves.toMatchObject({ ok: false });
@@ -146,13 +178,15 @@ describe("updateClass", () => {
 });
 
 describe("deleteClass", () => {
-  it("deletes only the tutor's class, only before it starts", async () => {
+  it("deletes only the tutor's class, only before it starts, with the class row locked", async () => {
     await expect(deleteClass("class1", now)).resolves.toMatchObject({ ok: true, courseId: "course1" });
-    expect(db.classSlot.deleteMany.mock.calls[0][0].where).toEqual({
+    expect(db.$queryRaw).toHaveBeenCalled();
+    expect(db.classSlot.findFirst.mock.calls[1][0].where).toEqual({
       id: "class1",
       tutorId: "tutor1",
       startsAt: { gt: now },
     });
+    expect(db.classSlot.delete).toHaveBeenCalledWith({ where: { id: "class1" } });
   });
 
   it("refuses a started class and another tutor's class", async () => {
@@ -160,6 +194,42 @@ describe("deleteClass", () => {
     await expect(deleteClass("class1", now)).resolves.toMatchObject({ ok: false });
     db.classSlot.findFirst.mockResolvedValueOnce(null);
     await expect(deleteClass("class2", now)).resolves.toMatchObject({ ok: false, message: "Class not found." });
-    expect(db.classSlot.deleteMany).not.toHaveBeenCalled();
+    expect(db.classSlot.delete).not.toHaveBeenCalled();
+  });
+
+  it("refuses if the class starts between the check and the delete", async () => {
+    db.classSlot.findFirst
+      .mockResolvedValueOnce({ courseId: "course1", startsAt: new Date("2026-12-13T12:00:00Z") })
+      .mockResolvedValueOnce(null);
+    await expect(deleteClass("class1", now)).resolves.toMatchObject({ ok: false });
+    expect(db.classSlot.delete).not.toHaveBeenCalled();
+  });
+
+  it("refuses a class with taken seats", async () => {
+    db.booking.count.mockResolvedValue(1);
+    await expect(deleteClass("class1", now)).resolves.toMatchObject({
+      ok: false,
+      message: "Students have booked this class, so it can't be deleted.",
+    });
+    expect(db.classSlot.delete).not.toHaveBeenCalled();
+  });
+
+  it("never deletes a class with payment history", async () => {
+    db.payment.count.mockResolvedValue(1);
+    await expect(deleteClass("class1", now)).resolves.toMatchObject({
+      ok: false,
+      message: "This class has payment history, so it is kept for the record.",
+    });
+    expect(db.payment.count.mock.calls[0][0].where).toEqual({ booking: { classId: "class1" } });
+    expect(db.booking.deleteMany).not.toHaveBeenCalled();
+    expect(db.classSlot.delete).not.toHaveBeenCalled();
+  });
+
+  it("clears unpaid holds that ran out before deleting the class", async () => {
+    await deleteClass("class1", now);
+    expect(db.booking.deleteMany).toHaveBeenCalledWith({ where: { classId: "class1" } });
+    expect(db.booking.deleteMany.mock.invocationCallOrder[0]).toBeLessThan(
+      db.classSlot.delete.mock.invocationCallOrder[0],
+    );
   });
 });

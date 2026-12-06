@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireRole } from "@/server/auth/session";
+import { lockClass, seatsTaken } from "@/server/booking/seats";
 import { classSchema, endTime, hasStarted, type ClassInput } from "@/server/classes/rules";
 import { approvedTutorId } from "@/server/tutors/approved";
 
@@ -16,6 +17,16 @@ const NOT_APPROVED = fail("You can manage classes once an admin has approved you
 const NOT_FOUND = fail("Class not found.");
 const LOCKED = fail("This class has started, so it can't be changed or deleted.");
 const IN_THE_PAST = fail("Please fix the marked fields.", { startsAt: ["Pick a time in the future."] });
+
+const HAS_BOOKINGS = fail("Students have booked this class, so it can't be deleted.");
+const HAS_PAYMENTS = fail("This class has payment history, so it is kept for the record.");
+
+function belowSeatsTaken(taken: number): ClassResult {
+  const seats = taken === 1 ? "1 seat is" : `${taken} seats are`;
+  return fail("Please fix the marked fields.", {
+    capacity: [`${seats} already taken, so the room limit can't be lower than ${taken}.`],
+  });
+}
 
 const classFields = {
   id: true,
@@ -83,7 +94,7 @@ async function changeableClass(classId: string, tutorId: string, now: Date): Pro
 
 export async function updateClass(classId: string, input: unknown, now = new Date()): Promise<ClassResult> {
   const tutorId = await approvedTutorId();
-    if (!tutorId) return NOT_APPROVED;
+  if (!tutorId) return NOT_APPROVED;
   // The lock first: a started class says so, whatever the form holds (a form opened before
   // the start still sends the old start time, which is now in the past).
   const found = await changeableClass(classId, tutorId, now);
@@ -92,14 +103,21 @@ export async function updateClass(classId: string, input: unknown, now = new Dat
   if (!parsed.success) return fail("Please fix the marked fields.", z.flattenError(parsed.error).fieldErrors);
   // A class can't be moved into the past.
   if (hasStarted(parsed.data.startsAt, now)) return IN_THE_PAST;
-  // The lock is also part of the update itself: it only matches the tutor's class while it
-  // has not started, so nothing can change it after the start, even a request mid-way.
-  // (From M3a: the room limit may not go below the seats already taken.)
-  const { count } = await db.classSlot.updateMany({
-    where: { id: classId, tutorId, startsAt: { gt: now } },
-    data: toRow(parsed.data),
+
+  // The class row stays locked while the seats are counted and the class is saved, so no
+  // booking can slip in between (a booking takes the same lock).
+  return db.$transaction(async (tx) => {
+    await lockClass(tx, classId);
+    const taken = await seatsTaken(tx, classId, now);
+    if (parsed.data.capacity < taken) return belowSeatsTaken(taken);
+    // The lock is also part of the update itself: it only matches the tutor's class while it
+    // has not started, so nothing can change it after the start, even a request mid-way.
+    const { count } = await tx.classSlot.updateMany({
+      where: { id: classId, tutorId, startsAt: { gt: now } },
+      data: toRow(parsed.data),
+    });
+    return count === 1 ? found : LOCKED;
   });
-  return count === 1 ? found : LOCKED;
 }
 
 export async function deleteClass(classId: string, now = new Date()): Promise<ClassResult> {
@@ -107,8 +125,21 @@ export async function deleteClass(classId: string, now = new Date()): Promise<Cl
   if (!tutorId) return NOT_APPROVED;
   const found = await changeableClass(classId, tutorId, now);
   if (!found.ok) return found;
-  // Same lock as editing. (From M3a: a class with bookings or payments is never deleted;
-  // the database refuses too, because bookings point at the class.)
-  const { count } = await db.classSlot.deleteMany({ where: { id: classId, tutorId, startsAt: { gt: now } } });
-  return count === 1 ? found : LOCKED;
+
+  return db.$transaction(async (tx) => {
+    await lockClass(tx, classId);
+    // Same lock as editing: only the tutor's class, only before it starts.
+    const stillOpen = await tx.classSlot.findFirst({
+      where: { id: classId, tutorId, startsAt: { gt: now } },
+      select: { id: true },
+    });
+    if (!stillOpen) return LOCKED;
+    if ((await seatsTaken(tx, classId, now)) > 0) return HAS_BOOKINGS;
+    // Any payment, even a failed or refunded one, is a record that must stay.
+    if ((await tx.payment.count({ where: { booking: { classId } } })) > 0) return HAS_PAYMENTS;
+    // What's left are holds that ran out or were cancelled before paying: nothing to keep.
+    await tx.booking.deleteMany({ where: { classId } });
+    await tx.classSlot.delete({ where: { id: classId } });
+    return found;
+  });
 }
