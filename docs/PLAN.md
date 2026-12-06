@@ -30,7 +30,9 @@ built · 5 Data model compared with v1 · 6 Milestones · 7 How we work ·
   Briefing: [M2-tutors-and-classes](briefings/M2-tutors-and-classes.md).
 - **Now:** M3a · Booking & payment (plan approved 2026-12-06). Step 0 is
   done (the live site now uses Neon `main`; laptop and previews use `dev`).
-  Next: 3a, the Booking and Payment tables.
+  3a is done (Booking and Payment tables; the class lock for room limit and
+  delete; 67 tests). Next: 3b, the class page and booking a seat. Briefing so
+  far: [M3a-booking-and-payment](briefings/M3a-booking-and-payment.md).
 - **Progress:** tick steps in [§6](#6-milestones) here and on the
   [TutorSpace Walkthrough](https://claude.ai/artifact/BjkWpW1EjkBRHQiawbf2pj)
   page, which shows the progress bar. Both are updated after each review.
@@ -294,7 +296,7 @@ profile; editing a started class is refused by the server.
 ### M3a — Booking & payment
 
 - [x] Step 0: live site on Neon `main`, laptop and previews on `dev` (they had shared `dev`)
-- [ ] 3a: `Booking` and `Payment` tables, phone on the user; room limit not below seats taken, no delete with bookings
+- [x] 3a: `Booking` and `Payment` tables, phone on the user; room limit not below seats taken, no delete with bookings
 - [ ] 3b: public class page with seats left / Full; book a seat (15-minute hold in one locked transaction); phone asked once; seat-race test
 - [ ] 3c: SSLCommerz client (`fetch` + Zod, `src/server/payments/sslcommerz.ts`) and start the payment
 - [ ] 3d: one confirm function for the IPN and return routes (Validation API)
