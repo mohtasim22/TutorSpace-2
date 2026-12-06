@@ -28,8 +28,9 @@ built · 5 Data model compared with v1 · 6 Milestones · 7 How we work ·
   their start, and a public Find a tutor with tutor pages. 61 rule tests. The
   live gate found and fixed one bug (the lock message for a stale edit form).
   Briefing: [M2-tutors-and-classes](briefings/M2-tutors-and-classes.md).
-- **Now:** M3a · Booking & payment. Next: the M3a plan (stages and
-  decisions), approved before any code.
+- **Now:** M3a · Booking & payment (plan approved 2026-12-06). Step 0 is
+  done (the live site now uses Neon `main`; laptop and previews use `dev`).
+  Next: 3a, the Booking and Payment tables.
 - **Progress:** tick steps in [§6](#6-milestones) here and on the
   [TutorSpace Walkthrough](https://claude.ai/artifact/BjkWpW1EjkBRHQiawbf2pj)
   page, which shows the progress bar. Both are updated after each review.
@@ -292,23 +293,36 @@ profile; editing a started class is refused by the server.
 
 ### M3a — Booking & payment
 
-- [ ] Booking table with hold and SSLCommerz fields
-- [ ] Book a seat: 15-minute hold in one locked transaction
-- [ ] Ask for the phone number once, at the first booking
-- [ ] SSLCommerz client with `fetch` + Zod (`src/server/payments/sslcommerz.ts`)
-- [ ] Start the payment session and send the student to the gateway
-- [ ] IPN and return routes share one confirm function (Validation API)
-- [ ] Hold expiry
-- [ ] Booking lists for students and tutors
-- [ ] Rule tests: seat race, failed validation, wrong amount, double confirm
+- [x] Step 0: live site on Neon `main`, laptop and previews on `dev` (they had shared `dev`)
+- [ ] 3a: `Booking` and `Payment` tables, phone on the user; room limit not below seats taken, no delete with bookings
+- [ ] 3b: public class page with seats left / Full; book a seat (15-minute hold in one locked transaction); phone asked once; seat-race test
+- [ ] 3c: SSLCommerz client (`fetch` + Zod, `src/server/payments/sslcommerz.ts`) and start the payment
+- [ ] 3d: one confirm function for the IPN and return routes (Validation API)
+- [ ] 3e: booking lists for students and tutors; hold expiry shown
 - [ ] M3a gate passed and defence briefing written
 
-**Hold expiry:** seat counting ignores a hold whose `hold_expires_at` has
-passed, so no background job is needed for correctness. The reminders cron only
-tidies old holds to `EXPIRED`.
+**Decisions (approved 2026-12-06)**
 
-**Done when:** book → pay in the SSLCommerz sandbox → confirmed; a full room
-blocks booking; an unpaid hold expires; the rule tests pass.
+| Topic | Decision |
+|---|---|
+| Tables | `Booking` (class, student, status HELD / CONFIRMED / COMPLETED / CANCELLED / EXPIRED, price copied at booking, `holdExpiresAt`, `confirmedAt`); `Payment`, one row per trip to the gateway (`tranId` unique, ≤ 30 characters, amount, status, `valId`, `bankTranId`); `phone` on the user (private) |
+| Why a Payment table | A student whose payment fails tries again with a new `tran_id`; a late answer for the old one still finds its booking, so no paid booking is lost. It is also the "payment history" for the never-delete rule. The refund fields stay on the booking (M3b) |
+| One seat each | The database refuses a second active booking (HELD or CONFIRMED) by the same student for the same class (partial unique index) |
+| The hold | One transaction locks the class row (`SELECT … FOR UPDATE`), checks the class has not started, counts confirmed + unexpired holds, then creates a 15-minute hold. Students only, never in their own class |
+| Hold expiry | Seat counting ignores a hold whose `holdExpiresAt` has passed, so no timer is needed. Rebooking tidies your own old holds to EXPIRED; the cron tidies the rest (M7) |
+| Confirm | One `confirmPayment(valId)` for the IPN and the browser's return. Trusts only the Validation API: VALID / VALIDATED, known `tran_id`, amount = price, currency BDT. Moves HELD → CONFIRMED only, in a locked transaction; idempotent; never touches CANCELLED |
+| Fail / cancel posts | Never change a booking; they only lead back to the booking page ("Payment not completed") |
+| Late payment, room now full | Recorded as "paid, no seat"; M3b refunds it automatically |
+| `risk_level` 1 | Recorded, not confirmed; flagged for M3b |
+| Callback address | `BETTER_AUTH_URL`. Locally the return route works without a tunnel (the browser comes back to localhost); the IPN is tested on the live site |
+| Seat-race test | Runs against the Neon `test` branch (as CI does), never live; skipped when `TEST_DATABASE_URL` is not set |
+| Secrets | `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWORD`, `SSLCOMMERZ_BASE_URL` are server variables on Vercel, never `NEXT_PUBLIC_` |
+| Not in M3a | Cancel and refunds, the automatic refund for "paid, no seat", the refund status cron (all M3b); `COMPLETED` (set after the class ends, M4/M7) |
+
+**Done when:** on the live site a student books a seat, pays in the SSLCommerz
+sandbox and the booking shows Confirmed (by the IPN and by the return); a full
+room blocks booking; an unpaid hold expires and frees its seat; the rule tests
+and the seat-race test pass.
 
 ### M3b — Cancel, refunds & late payments
 
