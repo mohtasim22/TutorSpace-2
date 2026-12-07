@@ -87,18 +87,74 @@ good one accepted.
     keeping.
   - Both still respect the M2 lock: nothing changes after the class starts.
 
-## 5. Tests and checks so far
+## 5. The class page and booking a seat (stage 3b)
 
-- **67 rule tests** (6 new in 3a, 2 rewritten), plus typecheck, lint and build,
+- **`/classes/<id>`** is open to anyone. It shows the course, the time in
+  Bangladesh time, the tutor, the price and **"2 of 5 left"**, or **Full**.
+  The same public rule as M2 applies: only an approved tutor's class, in an
+  active course, that hasn't started. Anything else is "not found". Each class
+  on a tutor's public page now links here.
+- **One yellow button, chosen by the server** for the person looking:
+
+  | Who | Sees |
+  |---|---|
+  | Not signed in | **Sign in to book**, which brings them back to this class after signing in |
+  | Tutor, admin, or suspended account | "Only student accounts can book a seat." |
+  | Student with a paid seat | **Booked** |
+  | Student with a running hold | **Seat held** until 6:15 pm |
+  | Anyone else, room full | "Every seat is taken." |
+  | Student, seats left | **Book a seat** (with the phone field the first time) |
+
+  This only decides what to *show*. Pressing the button runs every check
+  again on the server.
+- **Booking a seat** (`holdSeat`) happens in one transaction, in this order:
+  1. lock the class row (§4);
+  2. the class must be visible to the public and not started;
+  3. one active seat each: a paid seat refuses a second booking; a running
+     hold is returned as it is (a double click doesn't make two bookings or
+     a longer hold); the student's own hold that ran out is marked EXPIRED;
+  4. count the seats taken; if the room is full, refuse;
+  5. create the booking: HELD, price copied, hold ending 15 minutes from now.
+- **The phone number** (SSLCommerz requires one) is asked only the first
+  time. People type it in many ways ("01712-345678", "+880 1712 345678"); it is
+  checked as a Bangladeshi mobile number and saved one way (`01712345678`). It is
+  saved **in the same transaction** as the hold, so a refused booking saves
+  nothing.
+- **"Sign in to book" without an open redirect.** The sign-in link carries
+  `?next=/classes/<id>`. Anyone can write that address, so the server only
+  follows a path on our own site. `https://evil.site`, `//evil.site` and
+  `/\evil.site` are ignored and the person goes to their home page. (An *open
+  redirect* is a site that can be made to forward visitors to any other site,
+  a common trick in phishing.)
+
+## 6. Tests and checks so far
+
+- **95 rule tests in 16 files** (28 new in 3b), plus typecheck, lint and build,
   on every push.
-- New tests: the room limit below seats taken is refused **after** the lock is
+- **3a:** the room limit below seats taken is refused **after** the lock is
   taken; the seat count includes only paid seats and unexpired holds; delete is
   refused for taken seats and for payment history; unpaid holds are removed
   before the class.
+- **3b:** the hold locks the class first; refuses a started class (from the
+  exact start), a full room, a second paid seat; gives away the last seat;
+  returns the same hold on a double click; tidies the student's own expired hold;
+  the phone is asked once, checked, and saved only with a successful hold; the
+  class page shows only public classes; `?next` never leads off the site.
+- **The seat-race test (the key one).** It runs on a real database, the Neon
+  `test` branch (never live data), on every push. It makes a 3-seat class and
+  10 students, and all 10 ask for a seat **at the same moment**. Exactly 3 get
+  one and 7 are told "full". **With the lock removed on purpose, all 10 got a
+  seat**: the overbooking bug of v1. So the test proves the lock is what
+  prevents it. The test removes everything it made.
 - **Mutation checks:** I removed the room-limit check, the seats check, the
   payments check and the lock one at a time; each time a test failed.
-- **Hands-on (laptop):** a class was created, its room limit edited from 5 to 3
-  and then deleted, through the real pages and database.
+- **Hands-on:** 3a on the laptop (a class created, its room limit edited from 5
+  to 3, then deleted). 3b in a scripted browser with throwaway accounts: a
+  visitor sees "1 of 1 left" and Sign in to book; a student is asked for a phone
+  number, a bad one is refused, the seat is held and the room shows Full; a
+  second student sees "Every seat is taken", signs in from the class and comes
+  back to it; when the first hold runs out the second student gets the seat; a
+  `?next` to another site is ignored; a tutor gets no Book button.
 
 ### A problem found while doing 3a (worth telling)
 
@@ -111,15 +167,17 @@ written exactly the way PostgreSQL stores it, and Prisma confirms the schema
 file and the database match. Lesson: a database change is checked against a
 real database, not only on paper.
 
-## 6. Known limits so far
+## 7. Known limits so far
 
 | Limit | Why it is acceptable now |
 |---|---|
-| No booking pages yet | Stages 3b–3e |
+| A held seat can't be paid yet | Payment is stage 3c–3d |
+| No booking lists yet | Stage 3e |
+| Sign-up doesn't bring you back to the class (only sign-in does) | A new student lands on their home page and finds the class again; small, can be added later |
 | Cancel and refunds | M3b |
 | `COMPLETED` is never set yet | Set after the class ends (M4/M7) |
 
-## 7. Likely questions
+## 8. Likely questions
 
 **"Why not just check 'seats left' in the page before booking?"**
 The page can be out of date, and two people can look at the same moment. The
@@ -132,3 +190,12 @@ Their hold stops counting after 15 minutes, so the seat is free again at once.
 **"Why can't a tutor delete a class nobody has paid for, if some holds expired?"**
 They can: expired, unpaid holds are deleted with the class. Only taken seats
 (paid, or a hold still running) and payment records block a delete.
+
+**"Two students click Book for the last seat at the same moment. What happens?"**
+The first one to reach the database locks the class row. The second waits,
+then counts again, sees the room is full and is told "Sorry, this class is full."
+The seat-race test does exactly this with 10 students, on a real database.
+
+**"Why ask for a phone number?"**
+SSLCommerz requires one for every payment. It is asked once, checked as a
+Bangladeshi mobile number, and never shown to tutors or other students.
