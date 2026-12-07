@@ -11,7 +11,8 @@ export default defineConfig({
     },
   },
   test: {
-    include: ["tests/unit/**/*.test.ts"],
+    // tests/db uses a real database, and runs only when TEST_DATABASE_URL is set.
+    include: ["tests/unit/**/*.test.ts", "tests/db/**/*.test.ts"],
     environment: "node",
   },
 });

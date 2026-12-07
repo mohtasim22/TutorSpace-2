@@ -3,6 +3,7 @@
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import { afterSignIn } from "@/lib/return-to";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 
@@ -27,7 +28,7 @@ export function GoogleButton(props: Props) {
     setPending(true);
     const { error } = await authClient.signIn.social({
       provider: "google",
-      callbackURL: "/account",
+      callbackURL: afterSignIn(window.location.search),
       errorCallbackURL: props.mode === "sign-up" ? "/sign-up" : "/sign-in",
       // New Google accounts are only made from the sign-up page, carrying the chosen role.
       // The server checks that role again (src/lib/auth.ts), so a changed value is refused.

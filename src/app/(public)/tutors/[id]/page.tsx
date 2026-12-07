@@ -43,7 +43,7 @@ export default async function PublicTutorPage({ params }: { params: Promise<{ id
               <ul className="flex flex-col gap-3">
                 {course.classes.map((item) => (
                   <li key={item.id}>
-                    <ClassCard item={item} editable={false} />
+                    <ClassCard item={item} href={`/classes/${item.id}`} />
                   </li>
                 ))}
               </ul>

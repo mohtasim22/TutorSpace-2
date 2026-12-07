@@ -4,8 +4,8 @@ import { formatClassTime } from "@/lib/time";
 
 type ClassSummary = { id: string; title: string; startsAt: Date; endsAt: Date; capacity: number; priceBdt: number };
 
-// One class in a list. It links to the edit page only while the class can still change.
-export function ClassCard({ item, editable }: { item: ClassSummary; editable: boolean }) {
+// One class in a list. With `href` the whole card is a link (to edit it, or to its public page).
+export function ClassCard({ item, href }: { item: ClassSummary; href?: string }) {
   const body = (
     <>
       <span className="font-bold">{item.title}</span>
@@ -15,10 +15,10 @@ export function ClassCard({ item, editable }: { item: ClassSummary; editable: bo
       </span>
     </>
   );
-  if (!editable) return <div className="flex flex-col gap-1 rounded-xl bg-card p-5">{body}</div>;
+  if (!href) return <div className="flex flex-col gap-1 rounded-xl bg-card p-5">{body}</div>;
   return (
     <Link
-      href={`/tutor/classes/${item.id}/edit`}
+      href={href}
       className="flex flex-col gap-1 rounded-xl bg-card p-5 hover:bg-raised focus-visible:ring-3 focus-visible:ring-ring/60 focus-visible:outline-none"
     >
       {body}

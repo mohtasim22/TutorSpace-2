@@ -92,7 +92,7 @@ export default async function TutorCoursePage({
           <ul className="flex flex-col gap-3">
             {upcoming.map((item) => (
               <li key={item.id}>
-                <ClassCard item={item} editable={approved} />
+                <ClassCard item={item} href={approved ? `/tutor/classes/${item.id}/edit` : undefined} />
               </li>
             ))}
           </ul>
@@ -108,7 +108,7 @@ export default async function TutorCoursePage({
           <ul className="flex flex-col gap-3">
             {started.map((item) => (
               <li key={item.id}>
-                <ClassCard item={item} editable={false} />
+                <ClassCard item={item} />
               </li>
             ))}
           </ul>

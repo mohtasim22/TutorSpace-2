@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { afterSignIn } from "@/lib/return-to";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
@@ -29,7 +30,8 @@ export function SignInForm() {
       setError(error.message ?? "Could not sign you in. Please try again.");
       return;
     }
-    router.push("/account");
+    // Back to the page that sent you here (for example a class), if there was one.
+    router.push(afterSignIn(window.location.search));
     router.refresh();
   }
 

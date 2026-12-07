@@ -1,0 +1,112 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { BookSeatForm } from "@/components/booking/book-seat-form";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { formatBdt } from "@/lib/money";
+import { formatClassTime, formatClock } from "@/lib/time";
+import { bookingPanel, type BookingPanel } from "@/server/booking/book";
+import { getPublicClass } from "@/server/classes/public";
+import { pageNow } from "@/server/time";
+
+export const metadata: Metadata = { title: "Class · TutorSpace" };
+
+export default async function ClassPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const now = await pageNow();
+  const item = await getPublicClass(id, now);
+  // Started, archived, unapproved tutor, or no such class: the same "not found".
+  if (!item) notFound();
+  const panel = await bookingPanel(item.id, item.seatsLeft, now);
+
+  return (
+    <>
+      <Link
+        href={`/tutors/${item.tutor.id}`}
+        className="self-start font-medium text-muted-foreground hover:text-foreground"
+      >
+        ← {item.tutor.displayName}
+      </Link>
+
+      <div className="flex max-w-2xl flex-col gap-2">
+        <p className="text-sm text-faint">
+          {item.course.title} · {item.course.subject}
+        </p>
+        <h1 className="text-4xl font-extrabold tracking-tight">{item.title}</h1>
+        <p className="text-lg text-muted-foreground tabular-nums">
+          {formatClassTime(item.startsAt, item.endsAt)} <span className="text-faint">(Bangladesh time)</span>
+        </p>
+      </div>
+
+      <dl className="grid max-w-2xl gap-4 rounded-xl bg-card p-5 sm:grid-cols-3">
+        <div className="flex flex-col gap-1">
+          <dt className="text-sm text-faint">Tutor</dt>
+          <dd className="font-bold">{item.tutor.displayName}</dd>
+        </div>
+        <div className="flex flex-col gap-1">
+          <dt className="text-sm text-faint">Price per seat</dt>
+          <dd className="font-heading text-2xl font-bold tabular-nums">{formatBdt(item.priceBdt)}</dd>
+        </div>
+        <div className="flex flex-col gap-1">
+          <dt className="text-sm text-faint">Seats</dt>
+          <dd className="tabular-nums">
+            {item.seatsLeft === 0 ? (
+              <Badge variant="destructive">Full</Badge>
+            ) : (
+              <span className="font-heading text-2xl font-bold">
+                {item.seatsLeft} of {item.capacity} left
+              </span>
+            )}
+          </dd>
+        </div>
+      </dl>
+
+      {item.description && <p className="max-w-2xl whitespace-pre-line text-muted-foreground">{item.description}</p>}
+
+      <section aria-labelledby="book" className="flex max-w-2xl flex-col gap-3 rounded-xl bg-card p-5">
+        <h2 id="book" className="font-heading text-2xl font-bold">
+          Book a seat
+        </h2>
+        <Booking panel={panel} classId={item.id} priceBdt={item.priceBdt} />
+      </section>
+    </>
+  );
+}
+
+function Booking({ panel, classId, priceBdt }: { panel: BookingPanel; classId: string; priceBdt: number }) {
+  switch (panel.kind) {
+    case "signed-out":
+      return (
+        <>
+          <p className="text-muted-foreground">Sign in with a student account to book.</p>
+          <Button asChild size="lg" className="self-start">
+            <Link href={`/sign-in?next=${encodeURIComponent(`/classes/${classId}`)}`}>Sign in to book</Link>
+          </Button>
+        </>
+      );
+    case "not-a-student":
+      return <p className="text-muted-foreground">Only student accounts can book a seat.</p>;
+    case "confirmed":
+      return (
+        <>
+          <Badge variant="success">Booked</Badge>
+          <p className="text-muted-foreground">You have a seat in this class.</p>
+        </>
+      );
+    case "held":
+      return (
+        <>
+          <Badge variant="warning">Seat held</Badge>
+          <p className="text-muted-foreground">
+            Your seat is held until <span className="tabular-nums">{formatClock(panel.until)}</span>. If it isn&apos;t
+            paid by then, it goes back to other students.
+          </p>
+        </>
+      );
+    case "full":
+      return <p className="text-muted-foreground">Every seat is taken.</p>;
+    case "open":
+      return <BookSeatForm classId={classId} needsPhone={panel.needsPhone} priceBdt={priceBdt} />;
+  }
+}
