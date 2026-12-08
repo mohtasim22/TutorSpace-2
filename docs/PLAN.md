@@ -35,8 +35,10 @@ built · 5 Data model compared with v1 · 6 Milestones · 7 How we work ·
   including three real-database race tests. The live gate proved the IPN reaches
   the live site, and a payment SSLCommerz flagged as risky was held back, not
   confirmed. Briefing: [M3a-booking-and-payment](briefings/M3a-booking-and-payment.md).
-- **Now:** M3b · Cancel, refunds & late payments (plan written, waiting for
-  approval).
+- **Now:** M3b · Cancel, refunds & late payments (plan approved 2026-12-08):
+  built and checked against the SSLCommerz sandbox; 192 tests. Next: the M3b
+  gate on the live site (needs `CRON_SECRET` on Vercel and the cron-job.org
+  job). Briefing: [M3b-refunds](briefings/M3b-refunds.md).
 - **Progress:** tick steps in [§6](#6-milestones) here and on the
   [TutorSpace Walkthrough](https://claude.ai/artifact/BjkWpW1EjkBRHQiawbf2pj)
   page, which shows the progress bar. Both are updated after each review.
@@ -105,8 +107,10 @@ itself.
    confirmed when a seat is still free; otherwise the student gets an automatic
    full refund and a notification.
 6. **Refunds:** refund at SSLCommerz **first**, then update the database. Each
-   booking gets one fixed `refund_trans_id`, saved before the call; a retry that
+   paid payment gets one fixed `refund_trans_id`, saved before the call; a retry that
    finds a saved `refund_ref_id` checks the status instead of refunding again.
+   SSLCommerz accepts a reused `refund_trans_id` (sandbox, 2026-12-08), so a
+   refund with an unclear result goes to an admin and is never resent by itself.
    The booking shows "Refund processing" until the reminders cron sees
    `refunded`.
 7. **Going live** (not needed for the thesis): the refund API only accepts a
@@ -318,7 +322,7 @@ profile; editing a started class is refused by the server.
 | Hold expiry | Seat counting ignores a hold whose `holdExpiresAt` has passed, so no timer is needed. Rebooking tidies your own old holds to EXPIRED; the cron tidies the rest (M7) |
 | Confirm | One `confirmPayment(valId)` for the IPN and the browser's return. Trusts only the Validation API: VALID / VALIDATED, known `tran_id`, amount = price, currency BDT. Moves HELD → CONFIRMED only, in a locked transaction; idempotent; never touches CANCELLED |
 | Fail / cancel posts | Never change a booking; they only lead back to the booking page ("Payment not completed") |
-| Late payment, room now full | Recorded as "paid, no seat"; M3b refunds it automatically |
+| Late payment, room now full | Recorded as "paid, no seat"; refunded automatically (M3b) |
 | `risk_level` 1 | Recorded, not confirmed; flagged for M3b |
 | Callback address | `BETTER_AUTH_URL`. Locally the return route works without a tunnel (the browser comes back to localhost); the IPN is tested on the live site |
 | Seat-race test | Runs against the Neon `test` branch (as CI does), never live; skipped when `TEST_DATABASE_URL` is not set |
@@ -332,13 +336,30 @@ and the seat-race test pass.
 
 ### M3b — Cancel, refunds & late payments
 
-- [ ] Cancel with refund preview
-- [ ] Refund at SSLCommerz first, then the database (fixed `refund_trans_id`)
-- [ ] Refund status: processing, then refunded (checked by the cron)
-- [ ] Late payments: confirm if a seat is free, otherwise refund and notify
-- [ ] Sandbox check: is a reused `refund_trans_id` rejected? If not, unclear refunds are flagged for an admin
-- [ ] Rule tests: 24 h boundary, IPN on a cancelled booking, retries never refund twice
+Plan approved 2026-12-08. One stage, built and checked in the sandbox before it went in.
+
+- [x] Cancel with refund preview (student: My classes and the class page; tutor: the class page)
+- [x] Refund at SSLCommerz first, then the database (fixed `refund_trans_id`, saved before the call)
+- [x] Refund status: processing, then refunded (checked by the cron)
+- [x] Late payments: confirm if a seat is free, otherwise refund and notify
+- [x] Sandbox check: is a reused `refund_trans_id` rejected? **No** (accepted again with a new `refund_ref_id`), so unclear refunds go to an admin
+- [x] Rule tests: 24 h boundary, IPN on a cancelled booking, retries never refund twice
 - [ ] M3b gate passed and defence briefing written
+
+**Decisions (approved 2026-12-08)**
+
+| Topic | Decision |
+|---|---|
+| Where the refund lives | On the **Payment**, not the Booking: a student who pays twice (two tabs) has two paid payments on one booking, and each must be refundable. Fields: `refundTransId` (unique, ≤ 30), `refundRefId`, `refundStatus`, `refundNote`, `refundRequestedAt`, `refundedAt`. Booking gets `cancelledAt` and `cancelledBy` (the role) |
+| Refund states | `REQUESTING` (id saved, SSLCommerz being asked) → `PROCESSING` (accepted, `refund_ref_id` saved) → `REFUNDED`; or `FAILED` (a clear no: nothing refunded, safe to ask again) or `NEEDS_REVIEW` (unclear: an admin checks, never resent by itself) |
+| One refund function | `src/server/payments/refund.ts`: claim (lock the payment row, save the fixed id) → send → record. A retry with a `refund_ref_id` only asks for the status. Each caller names which payment statuses it may refund (a cancel: PAID; automatic: PAID_NO_SEAT; admin: RISKY) |
+| Cancel | `cancelBooking` for student, tutor and admin; the role comes from the session. Under the class lock: checks, then claims the refund; SSLCommerz is asked; only then is the booking cancelled. A clear no leaves the booking as it was |
+| Refund preview | Worked out on the server and shown before confirming; the form sends back what was shown and the server refuses if the 24-hour line was crossed since |
+| Late payment | `confirmPayment` refunds a PAID_NO_SEAT payment straight away and emails the student; the cron retries if that failed |
+| Cron | `GET /api/cron/reminders` with `Authorization: Bearer CRON_SECRET` (≥ 32 characters, compared in constant time). Flags refunds stuck in REQUESTING for 10 minutes, starts missing automatic refunds, checks PROCESSING refunds |
+| Admin | "Payments to check": risky payments (accept or refund) and unclear or refused refunds ("It was refunded" after checking the SSLCommerz panel, or "Send the refund again") |
+| Emails | To the student when money goes back without them asking (late payment, tutor or admin cancel) |
+| Not in M3b | An admin page to find and cancel any booking (the server function allows it; the page comes with the M7 admin pages) |
 
 **Done when:** cancelling 24 h or more before start refunds in full; the rule
 tests pass.
