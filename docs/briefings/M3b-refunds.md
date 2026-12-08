@@ -198,6 +198,18 @@ shows "N payments need checking" when there are any.
   secret and checked two refunds with it; an admin closed an unclear refund and
   the student saw "Refunded".
 
+### A problem the race test found (worth telling)
+
+The first time the four-cancels test ran on GitHub's test machine (in the USA,
+far from the database in Singapore), it failed: "transaction expired after 5000
+ms". The lock worked. But the fourth cancel waited in the queue behind the other
+three, and Prisma's default limit for one transaction is 5 seconds, waiting
+included. The same could happen on the live site at a busy moment (many students
+booking the last seats at once). Transactions now get up to 15 seconds (and up to
+10 seconds to start), set once in `src/lib/db.ts`. A transaction that isn't
+waiting still finishes in milliseconds. Lesson: a race test also tests how long
+the losers wait, not only who wins.
+
 ## 12. Known limits
 
 | Limit | Why it is acceptable |
