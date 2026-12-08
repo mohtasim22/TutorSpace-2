@@ -1,13 +1,18 @@
 import Link from "next/link";
+import { CancelBookingForm } from "@/components/booking/cancel-booking-form";
 import { Badge } from "@/components/ui/badge";
 import { formatBdt } from "@/lib/money";
 import { formatClassTime, formatClock } from "@/lib/time";
 import type { BookingState } from "@/server/booking/mine";
 
 type Item = {
+  id: string;
   state: BookingState;
   holdExpiresAt: Date;
   priceBdt: number;
+  canCancel: boolean;
+  refundIfCancelled: boolean;
+  refundBdt: number | null;
   class: {
     id: string;
     title: string;
@@ -23,19 +28,48 @@ const BADGE: Record<BookingState, { label: string; variant: "success" | "warning
   held: { label: "Seat held", variant: "warning" },
   finished: { label: "Finished", variant: "secondary" },
   expired: { label: "Hold expired", variant: "secondary" },
-  cancelled: { label: "Cancelled", variant: "secondary" },
+  cancelled: { label: "Cancelled", variant: "destructive" },
   "refund-due": { label: "Refund due", variant: "warning" },
+  "refund-processing": { label: "Refund processing", variant: "secondary" },
+  refunded: { label: "Refunded", variant: "success" },
+  "refund-review": { label: "Refund being checked", variant: "warning" },
   "in-review": { label: "Payment being checked", variant: "warning" },
 };
 
-// One booking on "My classes". Upcoming ones link to their class page (to pay, or to see it).
+// What the money is doing, in one line, for the refund states.
+function refundLine(state: BookingState, amount: string): string | null {
+  switch (state) {
+    case "refund-due":
+      return `Your payment came after the seat was gone; ${amount} will be refunded in full.`;
+    case "refund-processing":
+      return `SSLCommerz is returning ${amount} to the card or wallet you paid with.`;
+    case "refunded":
+      return `${amount} was returned to the card or wallet you paid with.`;
+    case "refund-review":
+      return `An admin is checking your refund of ${amount} with SSLCommerz.`;
+    case "in-review":
+      return "SSLCommerz asked us to check this payment. An admin will confirm your seat or refund you.";
+    default:
+      return null;
+  }
+}
+
+// One booking on "My classes". Upcoming ones link to their class page and can be cancelled.
 export function BookingCard({ item, now }: { item: Item; now: Date }) {
   const badge = BADGE[item.state];
-  const body = (
-    <>
+  const open = item.class.startsAt > now && (item.state === "booked" || item.state === "held");
+  const refund = refundLine(item.state, formatBdt(item.refundBdt ?? item.priceBdt));
+  return (
+    <div className="flex flex-col gap-1 rounded-xl bg-card p-5">
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant={badge.variant}>{badge.label}</Badge>
-        <span className="font-bold">{item.class.title}</span>
+        {open ? (
+          <Link href={`/classes/${item.class.id}`} className="font-bold underline-offset-4 hover:underline">
+            {item.class.title}
+          </Link>
+        ) : (
+          <span className="font-bold">{item.class.title}</span>
+        )}
       </div>
       <span className="text-muted-foreground tabular-nums">{formatClassTime(item.class.startsAt, item.class.endsAt)}</span>
       <span className="text-sm text-faint">
@@ -43,23 +77,26 @@ export function BookingCard({ item, now }: { item: Item; now: Date }) {
         <span className="tabular-nums">{formatBdt(item.priceBdt)}</span>
       </span>
       {item.state === "held" && (
-        <span className="font-semibold text-primary">
+        <Link href={`/classes/${item.class.id}`} className="font-semibold text-primary underline-offset-4 hover:underline">
           Held until <span className="tabular-nums">{formatClock(item.holdExpiresAt)}</span> · Pay now →
-        </span>
+        </Link>
       )}
-      {item.state === "refund-due" && (
-        <span className="text-muted-foreground">Your payment came after the seat was gone; it will be refunded in full.</span>
+      {refund && <span className="text-muted-foreground">{refund}</span>}
+      {item.canCancel && (
+        <div className="mt-2">
+          {item.state === "held" ? (
+            <CancelBookingForm who="student" bookingId={item.id} paid={false} />
+          ) : (
+            <CancelBookingForm
+              who="student"
+              bookingId={item.id}
+              paid
+              refund={item.refundIfCancelled}
+              amountBdt={item.priceBdt}
+            />
+          )}
+        </div>
       )}
-    </>
-  );
-  const open = item.class.startsAt > now && (item.state === "booked" || item.state === "held");
-  if (!open) return <div className="flex flex-col gap-1 rounded-xl bg-card p-5">{body}</div>;
-  return (
-    <Link
-      href={`/classes/${item.class.id}`}
-      className="flex flex-col gap-1 rounded-xl bg-card p-5 hover:bg-raised focus-visible:ring-3 focus-visible:ring-ring/60 focus-visible:outline-none"
-    >
-      {body}
-    </Link>
+    </div>
   );
 }

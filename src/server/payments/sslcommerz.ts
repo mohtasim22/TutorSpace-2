@@ -166,3 +166,91 @@ export async function validatePayment(config: PaymentConfig, valId: string): Pro
     risky: String(data.risk_level ?? "0") === "1",
   };
 }
+
+// ---------- 3. Refunds (merchantTransIDvalidationAPI.php) ----------
+// One address does two jobs: with bank_tran_id + refund_trans_id it starts a refund, with
+// refund_ref_id it says how a refund is going. In the sandbox we found that SSLCommerz accepts
+// the same refund_trans_id twice, so the caller must never send a refund again on its own when
+// it doesn't know what happened: every unclear answer is reported as "unclear".
+
+const refundAnswer = z.object({
+  APIConnect: z.string(),
+  status: z.string().nullish(),
+  refund_ref_id: z.string().nullish(),
+  errorReason: z.string().nullish(),
+});
+
+export type RefundStart =
+  | { kind: "accepted"; refundRefId: string } // SSLCommerz took it; the money is on its way
+  | { kind: "refused"; reason: string } // a clear no: nothing was refunded
+  | { kind: "unclear"; reason: string }; // no answer, or one we can't read: it may or may not have happened
+
+export type RefundCheck =
+  | { kind: "refunded" }
+  | { kind: "processing" }
+  | { kind: "stopped"; reason: string } // SSLCommerz says the refund was cancelled or failed
+  | { kind: "unclear"; reason: string };
+
+// SSLCommerz writes its error text HTML-escaped ("customer&#039;s").
+function plainText(value: string): string {
+  return value
+    .replace(/&#0*39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
+    .slice(0, 200);
+}
+
+async function askRefundApi(config: PaymentConfig, params: Record<string, string>) {
+  const url = new URL(`${config.baseUrl}/validator/api/merchantTransIDvalidationAPI.php`);
+  url.search = new URLSearchParams({
+    ...params,
+    store_id: config.storeId,
+    store_passwd: config.storePassword,
+    format: "json",
+  }).toString();
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (!response.ok) return { ok: false as const, reason: `The payment gateway had an error (HTTP ${response.status}).` };
+    const answer = refundAnswer.safeParse(await response.json());
+    if (!answer.success) return { ok: false as const, reason: "The payment gateway sent an answer we don't understand." };
+    return { ok: true as const, data: answer.data };
+  } catch {
+    return { ok: false as const, reason: "The payment gateway didn't answer." };
+  }
+}
+
+export async function startRefund(
+  config: PaymentConfig,
+  input: { bankTranId: string; refundTransId: string; amountBdt: number; remarks: string },
+): Promise<RefundStart> {
+  const answer = await askRefundApi(config, {
+    bank_tran_id: input.bankTranId,
+    refund_trans_id: input.refundTransId,
+    refund_amount: input.amountBdt.toFixed(2),
+    refund_remarks: gatewayText(input.remarks, 100),
+  });
+  if (!answer.ok) return { kind: "unclear", reason: answer.reason };
+  const { APIConnect, status, refund_ref_id, errorReason } = answer.data;
+  // The request itself was turned away (bad details, store inactive): nothing was started.
+  if (APIConnect !== "DONE") return { kind: "refused", reason: `SSLCommerz refused the request (${APIConnect}).` };
+  if ((status === "success" || status === "processing") && refund_ref_id) {
+    return { kind: "accepted", refundRefId: refund_ref_id };
+  }
+  if (status === "failed") return { kind: "refused", reason: plainText(errorReason || "SSLCommerz refused the refund.") };
+  return { kind: "unclear", reason: `SSLCommerz answered "${status ?? "nothing"}" without a refund id.` };
+}
+
+export async function checkRefund(config: PaymentConfig, refundRefId: string): Promise<RefundCheck> {
+  const answer = await askRefundApi(config, { refund_ref_id: refundRefId });
+  if (!answer.ok) return { kind: "unclear", reason: answer.reason };
+  const { APIConnect, status, errorReason } = answer.data;
+  if (APIConnect !== "DONE") return { kind: "unclear", reason: `SSLCommerz didn't answer (${APIConnect}).` };
+  if (status === "refunded") return { kind: "refunded" };
+  if (status === "processing") return { kind: "processing" };
+  if (status === "cancelled" || status === "failed") {
+    return { kind: "stopped", reason: plainText(errorReason || `SSLCommerz says the refund was ${status}.`) };
+  }
+  return { kind: "unclear", reason: `SSLCommerz answered "${status ?? "nothing"}".` };
+}

@@ -1,22 +1,39 @@
 import "server-only";
-import type { BookingStatus, PaymentStatus } from "@/generated/prisma/enums";
+import type { BookingStatus, PaymentStatus, RefundStatus } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
 import { requireRole } from "@/server/auth/session";
+import { refundOnCancel } from "@/server/booking/refund-rule";
 
 // One word for where a student's booking stands, worked out from the booking, its payments
 // and the clock. Used for the badge on "My classes".
-export type BookingState = "booked" | "finished" | "held" | "expired" | "cancelled" | "refund-due" | "in-review";
+export type BookingState =
+  | "booked"
+  | "finished"
+  | "held"
+  | "expired"
+  | "cancelled"
+  | "refund-due" // paid, but no seat: the refund hasn't started yet
+  | "refund-processing" // SSLCommerz is returning the money
+  | "refunded"
+  | "refund-review" // an admin is checking the refund
+  | "in-review"; // SSLCommerz flagged the payment: an admin decides
+
+type StatePayment = { status: PaymentStatus; refundStatus: RefundStatus | null };
 
 export function bookingState(
-  booking: { status: BookingStatus; holdExpiresAt: Date; class: { endsAt: Date }; payments: { status: PaymentStatus }[] },
+  booking: { status: BookingStatus; holdExpiresAt: Date; class: { endsAt: Date }; payments: StatePayment[] },
   now: Date,
 ): BookingState {
   if (booking.status === "CONFIRMED" || booking.status === "COMPLETED") {
     return booking.class.endsAt > now ? "booked" : "finished";
   }
-  // Money that bought no seat is shown, so the student knows it is coming back.
-  if (booking.payments.some((p) => p.status === "PAID_NO_SEAT")) return "refund-due";
-  if (booking.payments.some((p) => p.status === "RISKY")) return "in-review";
+  // Money that is coming back is always shown, so the student can follow it.
+  const refunds = booking.payments.map((p) => p.refundStatus);
+  if (refunds.includes("NEEDS_REVIEW")) return "refund-review";
+  if (refunds.includes("REQUESTING") || refunds.includes("PROCESSING")) return "refund-processing";
+  if (booking.payments.some((p) => p.status === "PAID_NO_SEAT" && p.refundStatus !== "REFUNDED")) return "refund-due";
+  if (booking.payments.some((p) => p.status === "RISKY" && p.refundStatus === null)) return "in-review";
+  if (refunds.includes("REFUNDED")) return "refunded";
   if (booking.status === "CANCELLED") return "cancelled";
   if (booking.status === "HELD" && booking.holdExpiresAt > now) return "held";
   return "expired";
@@ -46,10 +63,18 @@ export async function listMyBookings(now: Date) {
           tutor: { select: { displayName: true } },
         },
       },
-      payments: { select: { status: true } },
+      payments: { select: { status: true, refundStatus: true, amountBdt: true } },
     },
   });
-  const withState = rows.map((row) => ({ ...row, state: bookingState(row, now) }));
+  const withState = rows.map((row) => {
+    const state = bookingState(row, now);
+    // What cancelling would mean, worked out on the server and shown BEFORE the student confirms.
+    const canCancel = (state === "booked" || state === "held") && row.class.startsAt > now;
+    const refundIfCancelled = state === "booked" && refundOnCancel("STUDENT", row.class.startsAt, now);
+    // The money on its way back (for the refund badges).
+    const refundBdt = row.payments.find((p) => p.refundStatus !== null || p.status === "PAID_NO_SEAT")?.amountBdt ?? null;
+    return { ...row, state, canCancel, refundIfCancelled, refundBdt };
+  });
   return {
     upcoming: withState.filter((b) => b.state === "booked" || b.state === "held"),
     other: withState.filter((b) => b.state !== "booked" && b.state !== "held" && b.state !== "expired").reverse(),

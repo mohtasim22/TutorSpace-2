@@ -197,8 +197,17 @@ enum BookingStatus {
 enum PaymentStatus {
   STARTED // a payment page was opened
   PAID // valid, and the booking is confirmed
-  PAID_NO_SEAT // valid, but the seat was gone or the booking cancelled: refunded in M3b
-  RISKY // valid, but the gateway marked it risky: not confirmed, checked in M3b
+  PAID_NO_SEAT // valid, but the seat was gone or the booking cancelled: refunded automatically
+  RISKY // valid, but the gateway marked it risky: not confirmed until an admin checks it
+}
+
+// Where a refund of one payment stands. The money always goes back at SSLCommerz first.
+enum RefundStatus {
+  REQUESTING // our refund id is saved and SSLCommerz is being asked right now
+  FAILED // SSLCommerz clearly said no: nothing was refunded, so it may be asked again
+  PROCESSING // SSLCommerz accepted it (refund_ref_id saved); the money is on its way
+  REFUNDED // SSLCommerz says the money is back with the student
+  NEEDS_REVIEW // the answer was unclear: an admin checks; never sent again by itself
 }
 
 // A student's seat in one class.
@@ -210,6 +219,8 @@ model Booking {
   priceBdt      Int // copied from the class when booked, so a later price change can't alter it
   holdExpiresAt DateTime // UTC; a HELD booking past this time no longer takes a seat
   confirmedAt   DateTime?
+  cancelledAt   DateTime?
+  cancelledBy   Role? // who cancelled: the student, the tutor or an admin (decides the refund)
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
@@ -236,13 +247,23 @@ model Payment {
   amountBdt  Int // what the gateway must report back, in whole taka
   status     PaymentStatus @default(STARTED)
   valId      String? // from the Validation API, once valid
-  bankTranId String? // the gateway's own id; needed for refunds (M3b)
+  bankTranId String? // the gateway's own id; a refund names it
   paidAt     DateTime?
+
+  // Refund. One fixed refund_trans_id per payment, saved BEFORE SSLCommerz is asked. What a
+  // retry does is decided by refundStatus, so a retry never becomes a second refund.
+  refundTransId     String?       @unique @db.VarChar(30)
+  refundRefId       String? // SSLCommerz's id for the refund; used to ask how it is going
+  refundStatus      RefundStatus?
+  refundNote        String? // why it needs an admin, in plain words
+  refundRequestedAt DateTime?
+  refundedAt        DateTime?
   createdAt  DateTime      @default(now())
   updatedAt  DateTime      @updatedAt
 
   booking Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
 
   @@index([bookingId])
+  @@index([refundStatus])
   @@map("payment")
 }

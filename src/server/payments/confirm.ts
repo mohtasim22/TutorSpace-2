@@ -3,12 +3,14 @@ import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { lockClass, seatsTaken } from "@/server/booking/seats";
 import { hasStarted } from "@/server/classes/rules";
+import { emailRefundStarted } from "@/server/payments/notify";
+import { refundPayment } from "@/server/payments/refund";
 import { paymentConfig, validatePayment, type Validation } from "@/server/payments/sslcommerz";
 
 export type ConfirmOutcome =
   | "CONFIRMED" // paid, and the seat is now confirmed
   | "ALREADY_DONE" // this payment was handled before (the IPN and the browser both arrive)
-  | "PAID_NO_SEAT" // real payment, but no seat to give: refunded automatically (M3b)
+  | "PAID_NO_SEAT" // real payment, but no seat to give: refunded automatically, right away
   | "RISKY" // real payment, but SSLCommerz marked it risky: not confirmed, checked by an admin
   | "NOT_PAID" // the Validation API did not say VALID / VALIDATED, or the details don't match
   | "UNKNOWN" // a tran_id we never created
@@ -29,7 +31,7 @@ export async function confirmPayment(valId: string, now = new Date()): Promise<C
 
   const payment = await db.payment.findUnique({
     where: { tranId: validation.tranId },
-    select: { amountBdt: true, booking: { select: { classId: true } } },
+    select: { id: true, amountBdt: true, booking: { select: { classId: true } } },
   });
   if (!payment) return { outcome: "UNKNOWN", classId: null };
   const classId = payment.booking.classId;
@@ -40,6 +42,16 @@ export async function confirmPayment(valId: string, now = new Date()): Promise<C
   }
 
   const outcome = await db.$transaction((tx) => applyPayment(tx, validation, now));
+  if (outcome === "PAID_NO_SEAT") {
+    // Money that bought no seat goes straight back, and the student is told. If this fails
+    // (SSLCommerz down), the refund job of the cron tries again; it never refunds twice.
+    try {
+      const refund = await refundPayment(payment.id, "Paid after the seat was gone", ["PAID_NO_SEAT"], now);
+      if (refund === "PROCESSING" || refund === "NEEDS_REVIEW") emailRefundStarted(payment.id, "late-payment");
+    } catch (error) {
+      console.error(`Payment ${validation.tranId}: the automatic refund didn't start; the cron will retry.`, error);
+    }
+  }
   return { outcome, classId };
 }
 
@@ -85,15 +97,30 @@ export async function applyPayment(tx: Prisma.TransactionClient, validation: Val
     return "RISKY";
   }
 
-  const booking = payment.booking;
+  if (await giveSeat(tx, payment.booking, now)) {
+    await markPayment("PAID");
+    return "CONFIRMED";
+  }
+  await markPayment("PAID_NO_SEAT");
+  return "PAID_NO_SEAT";
+}
+
+type SeatBooking = {
+  id: string;
+  status: string;
+  holdExpiresAt: Date;
+  studentId: string;
+  classId: string;
+  class: { startsAt: Date; capacity: number };
+};
+
+// Can this paid booking have its seat? If so it is confirmed. The caller holds the class lock.
+// Used for every valid payment, and when an admin accepts a payment SSLCommerz marked risky.
+export async function giveSeat(tx: Prisma.TransactionClient, booking: SeatBooking, now: Date): Promise<boolean> {
   // Paid already (a second payment), cancelled, finished, or the class has started: the money
   // can't buy a seat. It is never used to change such a booking.
-  if (
-    (booking.status !== "HELD" && booking.status !== "EXPIRED") ||
-    hasStarted(booking.class.startsAt, now)
-  ) {
-    await markPayment("PAID_NO_SEAT");
-    return "PAID_NO_SEAT";
+  if ((booking.status !== "HELD" && booking.status !== "EXPIRED") || hasStarted(booking.class.startsAt, now)) {
+    return false;
   }
 
   const holdRunning = booking.status === "HELD" && booking.holdExpiresAt > now;
@@ -108,20 +135,14 @@ export async function applyPayment(tx: Prisma.TransactionClient, validation: Val
       },
       select: { id: true, status: true, holdExpiresAt: true },
     });
-    if (other?.status === "CONFIRMED") {
-      await markPayment("PAID_NO_SEAT");
-      return "PAID_NO_SEAT";
-    }
+    if (other?.status === "CONFIRMED") return false;
     // The student booked again meanwhile and hasn't paid that hold: the paid booking takes its
     // place (a running hold hands its seat over; an expired one is only tidied).
     if (other) {
       await tx.booking.update({ where: { id: other.id }, data: { status: "EXPIRED" }, select: { id: true } });
     }
     const taken = await seatsTaken(tx, booking.classId, now);
-    if (taken >= booking.class.capacity) {
-      await markPayment("PAID_NO_SEAT");
-      return "PAID_NO_SEAT";
-    }
+    if (taken >= booking.class.capacity) return false;
   }
 
   // Only a held or expired booking may become confirmed, written into the update itself.
@@ -129,10 +150,5 @@ export async function applyPayment(tx: Prisma.TransactionClient, validation: Val
     where: { id: booking.id, status: { in: ["HELD", "EXPIRED"] } },
     data: { status: "CONFIRMED", confirmedAt: now },
   });
-  if (count !== 1) {
-    await markPayment("PAID_NO_SEAT");
-    return "PAID_NO_SEAT";
-  }
-  await markPayment("PAID");
-  return "CONFIRMED";
+  return count === 1;
 }

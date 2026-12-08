@@ -12,8 +12,12 @@ const db = vi.hoisted(() => {
   return db;
 });
 const gateway = vi.hoisted(() => ({ paymentConfig: vi.fn(), validatePayment: vi.fn() }));
+const refunds = vi.hoisted(() => ({ refundPayment: vi.fn() }));
+const notify = vi.hoisted(() => ({ emailRefundStarted: vi.fn() }));
 vi.mock("@/lib/db", () => ({ db }));
 vi.mock("@/server/payments/sslcommerz", () => gateway);
+vi.mock("@/server/payments/refund", () => refunds);
+vi.mock("@/server/payments/notify", () => notify);
 
 import { confirmPayment } from "@/server/payments/confirm";
 
@@ -45,6 +49,7 @@ beforeEach(() => {
   db.booking.updateMany.mockResolvedValue({ count: 1 });
   db.booking.count.mockResolvedValue(0);
   db.$queryRaw.mockResolvedValue([{ id: "class1" }]);
+  refunds.refundPayment.mockResolvedValue("PROCESSING");
 });
 
 const paymentStatus = () => db.payment.update.mock.calls[0]?.[0].data.status;
@@ -155,5 +160,37 @@ describe("confirmPayment: a late payment (after the 15-minute hold)", () => {
     db.booking.findFirst.mockResolvedValue({ id: "booking2", status: "CONFIRMED", holdExpiresAt: now });
     await expect(confirm()).resolves.toMatchObject({ outcome: "PAID_NO_SEAT" });
     expect(db.booking.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("confirmPayment: money that bought no seat goes straight back", () => {
+  it("an IPN for a cancelled booking: the booking is untouched, and the payment is refunded and the student emailed", async () => {
+    db.payment.findUnique.mockResolvedValue(paymentRow("STARTED", { status: "CANCELLED" }));
+    await expect(confirm()).resolves.toMatchObject({ outcome: "PAID_NO_SEAT" });
+    expect(db.booking.updateMany).not.toHaveBeenCalled();
+    expect(db.booking.update).not.toHaveBeenCalled();
+    // Only money that bought no seat can be refunded this way.
+    expect(refunds.refundPayment).toHaveBeenCalledWith("payment1", "Paid after the seat was gone", ["PAID_NO_SEAT"], now);
+    expect(notify.emailRefundStarted).toHaveBeenCalledWith("payment1", "late-payment");
+    // The payment was recorded before the refund was asked for.
+    expect(db.payment.update.mock.invocationCallOrder[0]).toBeLessThan(refunds.refundPayment.mock.invocationCallOrder[0]);
+  });
+
+  it("a confirmed, risky or repeated payment is never refunded here", async () => {
+    await confirm();
+    gateway.validatePayment.mockResolvedValue({ ...valid, risky: true });
+    await confirm();
+    db.payment.findUnique.mockResolvedValue(paymentRow("PAID_NO_SEAT"));
+    await expect(confirm()).resolves.toMatchObject({ outcome: "ALREADY_DONE" });
+    expect(refunds.refundPayment).not.toHaveBeenCalled();
+  });
+
+  it("if the refund can't start now, the payment is still recorded (the cron retries) and no email goes out", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    db.payment.findUnique.mockResolvedValue(paymentRow("STARTED", { status: "CANCELLED" }));
+    refunds.refundPayment.mockRejectedValue(new Error("database busy"));
+    await expect(confirm()).resolves.toMatchObject({ outcome: "PAID_NO_SEAT" });
+    expect(paymentStatus()).toBe("PAID_NO_SEAT");
+    expect(notify.emailRefundStarted).not.toHaveBeenCalled();
   });
 });

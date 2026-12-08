@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { bookSeat, type BookResult } from "@/server/booking/book";
+import { cancelBooking, type CancelResult } from "@/server/booking/cancel";
 import { startPayment } from "@/server/payments/start";
 
 export type BookFormState = BookResult | null;
@@ -25,4 +26,23 @@ export async function payAction(_prev: PayFormState, form: FormData): Promise<Pa
   const payment = await startPayment(String(form.get("bookingId") ?? ""));
   if (!payment.ok) return payment;
   redirect(payment.gatewayUrl);
+}
+
+export type CancelFormState = CancelResult | null;
+
+// One Cancel action for students and tutors (and later admins): cancelBooking reads the role
+// from the session and applies the refund rule itself. The form only says which booking, and
+// for a student, the refund terms they were shown. Afterwards the student goes to My classes
+// and the tutor back to the class, where the result is shown.
+export async function cancelBookingAction(_prev: CancelFormState, form: FormData): Promise<CancelFormState> {
+  const shown = form.get("expectRefund");
+  const expectRefund = shown === "yes" ? true : shown === "no" ? false : null;
+  const result = await cancelBooking(String(form.get("bookingId") ?? ""), expectRefund);
+  if (!result.ok) return result;
+  revalidatePath("/", "layout");
+  redirect(
+    result.by === "TUTOR"
+      ? `/tutor/classes/${result.classId}/edit?cancelled=${result.refund}`
+      : `/student/bookings?cancelled=${result.refund}`,
+  );
 }

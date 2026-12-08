@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { normalisePhone, PHONE_EXAMPLE } from "@/lib/phone";
 import { getCurrentUser, requireRole } from "@/server/auth/session";
+import { refundOnCancel } from "@/server/booking/refund-rule";
 import { holdSeat, type HoldResult } from "@/server/booking/hold";
 
 export type BookResult =
@@ -51,12 +52,16 @@ export async function bookSeat(classId: string, input: { phone?: unknown }, now 
 export type BookingPanel =
   | { kind: "signed-out" }
   | { kind: "not-a-student" }
-  | { kind: "confirmed" }
+  | { kind: "confirmed"; bookingId: string; refundIfCancelled: boolean }
   | { kind: "held"; bookingId: string; until: Date }
   | { kind: "full" }
   | { kind: "open"; needsPhone: boolean };
 
-export async function bookingPanel(classId: string, seatsLeft: number, now: Date): Promise<BookingPanel> {
+export async function bookingPanel(
+  item: { id: string; seatsLeft: number; startsAt: Date },
+  now: Date,
+): Promise<BookingPanel> {
+  const { id: classId, seatsLeft } = item;
   const user = await getCurrentUser();
   if (!user) return { kind: "signed-out" };
   if (user.role !== "STUDENT" || user.status !== "ACTIVE") return { kind: "not-a-student" };
@@ -73,7 +78,10 @@ export async function bookingPanel(classId: string, seatsLeft: number, now: Date
     },
   });
   const mine = student?.bookings[0];
-  if (mine?.status === "CONFIRMED") return { kind: "confirmed" };
+  if (mine?.status === "CONFIRMED") {
+    // What cancelling would mean is decided here, on the server, and shown before confirming.
+    return { kind: "confirmed", bookingId: mine.id, refundIfCancelled: refundOnCancel("STUDENT", item.startsAt, now) };
+  }
   if (mine) return { kind: "held", bookingId: mine.id, until: mine.holdExpiresAt };
   if (seatsLeft === 0) return { kind: "full" };
   return { kind: "open", needsPhone: !student?.phone };

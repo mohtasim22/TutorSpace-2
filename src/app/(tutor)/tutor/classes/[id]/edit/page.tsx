@@ -1,20 +1,29 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { CancelBookingForm } from "@/components/booking/cancel-booking-form";
+import { CancelNote } from "@/components/booking/cancel-note";
 import { ClassForm } from "@/components/tutor/class-form";
 import { DeleteClassForm } from "@/components/tutor/delete-class-form";
 import { toDhakaInput } from "@/lib/time";
 import { requireRole } from "@/server/auth/session";
-import { getMyClass } from "@/server/classes/classes";
+import { getMyClass, listClassBookings } from "@/server/classes/classes";
 import { hasStarted } from "@/server/classes/rules";
 import { getMyTutorProfile } from "@/server/tutors/profile";
 import { pageNow } from "@/server/time";
 
 export const metadata: Metadata = { title: "Edit class · TutorSpace" };
 
-export default async function EditClassPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function EditClassPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   await requireRole("TUTOR");
   const { id } = await params;
-  const [item, profile] = await Promise.all([getMyClass(id), getMyTutorProfile()]);
+  const { cancelled } = await searchParams;
+  const [item, profile, bookings] = await Promise.all([getMyClass(id), getMyTutorProfile(), listClassBookings(id)]);
   if (!item) notFound();
   const now = await pageNow();
   // A started class is locked (the server refuses changes too).
@@ -23,6 +32,7 @@ export default async function EditClassPage({ params }: { params: Promise<{ id: 
 
   return (
     <>
+      <CancelNote value={cancelled} />
       <h1 className="text-4xl font-extrabold tracking-tight">Edit class</h1>
       <ClassForm
         courseId={item.courseId}
@@ -37,6 +47,28 @@ export default async function EditClassPage({ params }: { params: Promise<{ id: 
           priceBdt: String(item.priceBdt),
         }}
       />
+      <section aria-labelledby="booked" className="flex max-w-2xl flex-col gap-3">
+        <h2 id="booked" className="font-heading text-2xl font-bold">
+          Booked students
+        </h2>
+        {bookings.length === 0 ? (
+          <p className="rounded-xl bg-card p-5 text-muted-foreground">No paid seats yet.</p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {bookings.map((booking) => (
+              <li key={booking.id} className="flex flex-col gap-2 rounded-xl bg-card p-5">
+                <span className="font-bold">{booking.student.name}</span>
+                <CancelBookingForm
+                  who="tutor"
+                  bookingId={booking.id}
+                  studentName={booking.student.name}
+                  amountBdt={booking.priceBdt}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       <DeleteClassForm classId={item.id} />
     </>
   );

@@ -209,7 +209,7 @@ describe("deleteClass", () => {
     db.booking.count.mockResolvedValue(1);
     await expect(deleteClass("class1", now)).resolves.toMatchObject({
       ok: false,
-      message: "Students have booked this class, so it can't be deleted.",
+      message: expect.stringContaining("Students have booked this class, so it can't be deleted."),
     });
     expect(db.classSlot.delete).not.toHaveBeenCalled();
   });

@@ -79,28 +79,37 @@ describe("bookSeat", () => {
   });
 });
 
+// The class starts on Sun 13 Dec, more than 24 hours after "now".
+const startsAt = new Date("2026-12-13T12:00:00Z");
+const panel = (seatsLeft: number, at = now) => bookingPanel({ id: "class1", seatsLeft, startsAt }, at);
+
 describe("bookingPanel", () => {
   it("asks a visitor to sign in", async () => {
     getCurrentUser.mockResolvedValue(null);
-    await expect(bookingPanel("class1", 3, now)).resolves.toEqual({ kind: "signed-out" });
+    await expect(panel(3)).resolves.toEqual({ kind: "signed-out" });
   });
 
   it("offers no booking to tutors, admins or a suspended student", async () => {
     getCurrentUser.mockResolvedValue({ id: "t1", role: "TUTOR", status: "ACTIVE" });
-    await expect(bookingPanel("class1", 3, now)).resolves.toEqual({ kind: "not-a-student" });
+    await expect(panel(3)).resolves.toEqual({ kind: "not-a-student" });
     getCurrentUser.mockResolvedValue({ id: "s2", role: "STUDENT", status: "SUSPENDED" });
-    await expect(bookingPanel("class1", 3, now)).resolves.toEqual({ kind: "not-a-student" });
+    await expect(panel(3)).resolves.toEqual({ kind: "not-a-student" });
   });
 
   it("shows the student's own seat, even when the class is full", async () => {
-    db.user.findUnique.mockResolvedValue({ phone: "01712345678", bookings: [{ status: "CONFIRMED", holdExpiresAt: now }] });
-    await expect(bookingPanel("class1", 0, now)).resolves.toEqual({ kind: "confirmed" });
+    db.user.findUnique.mockResolvedValue({
+      phone: "01712345678",
+      bookings: [{ id: "booking1", status: "CONFIRMED", holdExpiresAt: now }],
+    });
+    await expect(panel(0)).resolves.toEqual({ kind: "confirmed", bookingId: "booking1", refundIfCancelled: true });
+    // Less than 24 hours before the start, cancelling gives no refund, and the panel says so.
+    await expect(panel(0, new Date("2026-12-12T12:00:01Z"))).resolves.toMatchObject({ refundIfCancelled: false });
     const until = new Date("2026-12-11T04:15:00Z");
     db.user.findUnique.mockResolvedValue({
       phone: "01712345678",
       bookings: [{ id: "booking1", status: "HELD", holdExpiresAt: until }],
     });
-    await expect(bookingPanel("class1", 0, now)).resolves.toEqual({ kind: "held", bookingId: "booking1", until });
+    await expect(panel(0)).resolves.toEqual({ kind: "held", bookingId: "booking1", until });
     expect(db.user.findUnique.mock.calls[0][0].select.bookings.where).toEqual({
       classId: "class1",
       OR: [{ status: "CONFIRMED" }, { status: "HELD", holdExpiresAt: { gt: now } }],
@@ -108,9 +117,9 @@ describe("bookingPanel", () => {
   });
 
   it("shows Full, or the form with the phone field only if no number is saved", async () => {
-    await expect(bookingPanel("class1", 0, now)).resolves.toEqual({ kind: "full" });
-    await expect(bookingPanel("class1", 2, now)).resolves.toEqual({ kind: "open", needsPhone: false });
+    await expect(panel(0)).resolves.toEqual({ kind: "full" });
+    await expect(panel(2)).resolves.toEqual({ kind: "open", needsPhone: false });
     db.user.findUnique.mockResolvedValue({ phone: null, bookings: [] });
-    await expect(bookingPanel("class1", 2, now)).resolves.toEqual({ kind: "open", needsPhone: true });
+    await expect(panel(2)).resolves.toEqual({ kind: "open", needsPhone: true });
   });
 });

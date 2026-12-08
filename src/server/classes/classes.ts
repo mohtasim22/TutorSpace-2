@@ -18,7 +18,7 @@ const NOT_FOUND = fail("Class not found.");
 const LOCKED = fail("This class has started, so it can't be changed or deleted.");
 const IN_THE_PAST = fail("Please fix the marked fields.", { startsAt: ["Pick a time in the future."] });
 
-const HAS_BOOKINGS = fail("Students have booked this class, so it can't be deleted.");
+const HAS_BOOKINGS = fail("Students have booked this class, so it can't be deleted. Cancel their bookings first (each gets a full refund).");
 const HAS_PAYMENTS = fail("This class has payment history, so it is kept for the record.");
 
 function belowSeatsTaken(taken: number): ClassResult {
@@ -61,6 +61,17 @@ export async function listCourseClasses(courseId: string, now: Date) {
     students: bookings.map((b) => b.student.name),
     seatsHeld: _count.bookings,
   }));
+}
+
+// The paid seats of one of the signed-in tutor's classes, so the tutor can cancel one (the
+// student is always refunded in full). Names only: never the student's email or phone.
+export async function listClassBookings(classId: string) {
+  const user = await requireRole("TUTOR");
+  return db.booking.findMany({
+    where: { classId, status: "CONFIRMED", class: { tutor: { userId: user.id } } },
+    orderBy: { confirmedAt: "asc" },
+    select: { id: true, priceBdt: true, student: { select: { name: true } } },
+  });
 }
 
 // One class, found only if it belongs to the signed-in tutor.

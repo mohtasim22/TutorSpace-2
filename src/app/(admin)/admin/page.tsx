@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { greeting } from "@/lib/time";
 import { requireRole } from "@/server/auth/session";
 import { pageNow } from "@/server/time";
+import { countPaymentsToCheck } from "@/server/admin/payments";
 import { countUsersByRole } from "@/server/admin/stats";
 
 export const metadata: Metadata = { title: "Admin · TutorSpace" };
 
 export default async function AdminHomePage() {
   const user = await requireRole("ADMIN");
-  const counts = await countUsersByRole();
+  const [counts, toCheck] = await Promise.all([countUsersByRole(), countPaymentsToCheck()]);
   const tiles = [
     { label: "Students", value: counts.students },
     { label: "Tutors", value: counts.tutors },
@@ -27,6 +29,11 @@ export default async function AdminHomePage() {
           </div>
         ))}
       </section>
+      {toCheck > 0 && (
+        <Link href="/admin/payments" className="self-start font-semibold text-warning underline-offset-4 hover:underline">
+          {toCheck === 1 ? "1 payment needs" : `${toCheck} payments need`} checking →
+        </Link>
+      )}
     </>
   );
 }

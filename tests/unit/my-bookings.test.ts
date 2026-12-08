@@ -17,7 +17,7 @@ const row = (status: string, changes: Record<string, unknown> = {}) => ({
   holdExpiresAt: new Date("2026-12-11T04:10:00Z"),
   priceBdt: 500,
   class: { id: "class1", title: "Class", startsAt: later, endsAt: later, course: { title: "C" }, tutor: { displayName: "T" } },
-  payments: [] as { status: string }[],
+  payments: [] as { status: string; refundStatus: string | null; amountBdt?: number }[],
   ...changes,
 });
 
@@ -43,9 +43,25 @@ describe("bookingState", () => {
   });
 
   it("money that bought no seat shows as a refund due; a risky payment as being checked", () => {
-    expect(state(row("EXPIRED", { payments: [{ status: "PAID_NO_SEAT" }] }))).toBe("refund-due");
-    expect(state(row("HELD", { holdExpiresAt: now, payments: [{ status: "RISKY" }] }))).toBe("in-review");
+    expect(state(row("EXPIRED", { payments: [{ status: "PAID_NO_SEAT", refundStatus: null }] }))).toBe("refund-due");
+    expect(state(row("HELD", { holdExpiresAt: now, payments: [{ status: "RISKY", refundStatus: null }] }))).toBe("in-review");
     expect(state(row("CANCELLED"))).toBe("cancelled");
+  });
+
+  it("follows a refund: processing, then refunded; an unclear one is being checked", () => {
+    const paid = (refundStatus: string | null) => [{ status: "PAID", refundStatus }];
+    expect(state(row("CANCELLED", { payments: paid("REQUESTING") }))).toBe("refund-processing");
+    expect(state(row("CANCELLED", { payments: paid("PROCESSING") }))).toBe("refund-processing");
+    expect(state(row("CANCELLED", { payments: paid("REFUNDED") }))).toBe("refunded");
+    expect(state(row("CANCELLED", { payments: paid("NEEDS_REVIEW") }))).toBe("refund-review");
+    // Cancelled less than 24 hours before: no refund, simply cancelled.
+    expect(state(row("CANCELLED", { payments: paid(null) }))).toBe("cancelled");
+    // A refund that SSLCommerz refused leaves the booking as it was: still booked.
+    expect(state(row("CONFIRMED", { payments: paid("FAILED") }))).toBe("booked");
+    // Money that bought no seat: due, then on its way, then back.
+    const late = (refundStatus: string | null) => [{ status: "PAID_NO_SEAT", refundStatus }];
+    expect(state(row("EXPIRED", { payments: late("PROCESSING") }))).toBe("refund-processing");
+    expect(state(row("EXPIRED", { payments: late("REFUNDED") }))).toBe("refunded");
   });
 });
 
@@ -70,5 +86,20 @@ describe("listMyBookings", () => {
     const { upcoming, other } = await listMyBookings(now);
     expect(upcoming.map((b) => b.state)).toEqual(["booked", "held"]);
     expect(other.map((b) => b.state).sort()).toEqual(["finished", "refund-due"]);
+  });
+
+  it("shows the refund terms before the student cancels: full 24 hours or more before, none after", async () => {
+    const soon = new Date("2026-12-12T03:59:59Z"); // 23:59:59 before "now" + 24 h
+    const dayAway = new Date("2026-12-12T04:00:00Z"); // exactly 24 hours away
+    db.booking.findMany.mockResolvedValue([
+      row("CONFIRMED", { id: "a", class: { ...row("x").class, startsAt: dayAway, endsAt: later } }),
+      row("CONFIRMED", { id: "b", class: { ...row("x").class, startsAt: soon, endsAt: later } }),
+      row("HELD", { id: "c" }),
+    ]);
+    const { upcoming } = await listMyBookings(now);
+    const byId = Object.fromEntries(upcoming.map((b) => [b.id, b]));
+    expect(byId.a).toMatchObject({ canCancel: true, refundIfCancelled: true });
+    expect(byId.b).toMatchObject({ canCancel: true, refundIfCancelled: false });
+    expect(byId.c).toMatchObject({ canCancel: true, refundIfCancelled: false });
   });
 });

@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createSession, paymentConfig, validatePayment, type PaymentConfig } from "@/server/payments/sslcommerz";
+import {
+  checkRefund,
+  createSession,
+  paymentConfig,
+  startRefund,
+  validatePayment,
+  type PaymentConfig,
+} from "@/server/payments/sslcommerz";
 
 // The gateway is replaced by a stand-in for fetch, so no real request is made.
 const fetchMock = vi.fn();
@@ -154,5 +161,63 @@ describe("validatePayment", () => {
     }
     fetchMock.mockRejectedValue(new Error("timeout"));
     await expect(validatePayment(config, "val1")).resolves.toMatchObject({ ok: false });
+  });
+});
+
+describe("startRefund", () => {
+  const refund = { bankTranId: "bank1", refundTransId: "RF1", amountBdt: 500, remarks: 'Booking "cancelled"' };
+
+  it("asks the refund API with the payment's bank id, our fixed refund id and the amount", async () => {
+    fetchMock.mockResolvedValue(answer({ APIConnect: "DONE", status: "success", refund_ref_id: "ref1", errorReason: "" }));
+    await expect(startRefund(config, refund)).resolves.toEqual({ kind: "accepted", refundRefId: "ref1" });
+    const url = new URL(fetchMock.mock.calls[0][0]);
+    expect(url.origin + url.pathname).toBe("https://sandbox.sslcommerz.com/validator/api/merchantTransIDvalidationAPI.php");
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      bank_tran_id: "bank1",
+      refund_trans_id: "RF1",
+      refund_amount: "500.00",
+      refund_remarks: "Booking cancelled",
+      store_id: "store1",
+      store_passwd: "secret1",
+      format: "json",
+    });
+  });
+
+  it("a clear no is 'refused', with SSLCommerz's reason in plain text", async () => {
+    fetchMock.mockResolvedValue(
+      answer({ APIConnect: "DONE", status: "failed", errorReason: "Refund amount must not be more than customer&#039;s transaction amount!" }),
+    );
+    await expect(startRefund(config, refund)).resolves.toEqual({
+      kind: "refused",
+      reason: "Refund amount must not be more than customer's transaction amount!",
+    });
+    fetchMock.mockResolvedValue(answer({ APIConnect: "INVALID_REQUEST" }));
+    await expect(startRefund(config, refund)).resolves.toMatchObject({ kind: "refused" });
+  });
+
+  it("anything it can't be sure about is 'unclear', never 'refused'", async () => {
+    fetchMock.mockRejectedValue(new Error("timeout"));
+    await expect(startRefund(config, refund)).resolves.toMatchObject({ kind: "unclear" });
+    fetchMock.mockReset().mockResolvedValue(answer({}, 500));
+    await expect(startRefund(config, refund)).resolves.toMatchObject({ kind: "unclear" });
+    fetchMock.mockResolvedValue(answer("<html>"));
+    await expect(startRefund(config, refund)).resolves.toMatchObject({ kind: "unclear" });
+    // "success" without a refund id can't be followed up, so it isn't trusted either.
+    fetchMock.mockResolvedValue(answer({ APIConnect: "DONE", status: "success" }));
+    await expect(startRefund(config, refund)).resolves.toMatchObject({ kind: "unclear" });
+  });
+});
+
+describe("checkRefund", () => {
+  it("asks with the refund_ref_id and reads processing, refunded, or stopped", async () => {
+    fetchMock.mockResolvedValue(answer({ APIConnect: "DONE", status: "processing", refund_ref_id: "ref1" }));
+    await expect(checkRefund(config, "ref1")).resolves.toEqual({ kind: "processing" });
+    expect(new URL(fetchMock.mock.calls[0][0]).searchParams.get("refund_ref_id")).toBe("ref1");
+    fetchMock.mockResolvedValue(answer({ APIConnect: "DONE", status: "refunded" }));
+    await expect(checkRefund(config, "ref1")).resolves.toEqual({ kind: "refunded" });
+    fetchMock.mockResolvedValue(answer({ APIConnect: "DONE", status: "cancelled" }));
+    await expect(checkRefund(config, "ref1")).resolves.toMatchObject({ kind: "stopped" });
+    fetchMock.mockResolvedValue(answer({ APIConnect: "FAILED" }));
+    await expect(checkRefund(config, "ref1")).resolves.toMatchObject({ kind: "unclear" });
   });
 });

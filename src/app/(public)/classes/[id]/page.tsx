@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BookSeatForm } from "@/components/booking/book-seat-form";
+import { CancelBookingForm } from "@/components/booking/cancel-booking-form";
 import { PayForm } from "@/components/booking/pay-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -37,7 +38,7 @@ export default async function ClassPage({
   const item = await getPublicClass(id, now);
   // Started, archived, unapproved tutor, or no such class: the same "not found".
   if (!item) notFound();
-  const panel = await bookingPanel(item.id, item.seatsLeft, now);
+  const panel = await bookingPanel(item, now);
 
   return (
     <>
@@ -112,6 +113,13 @@ function Booking({ panel, classId, priceBdt }: { panel: BookingPanel; classId: s
         <>
           <Badge variant="success">Booked</Badge>
           <p className="text-muted-foreground">You have a seat in this class.</p>
+          <CancelBookingForm
+            who="student"
+            bookingId={panel.bookingId}
+            paid
+            refund={panel.refundIfCancelled}
+            amountBdt={priceBdt}
+          />
         </>
       );
     case "held":
@@ -123,6 +131,7 @@ function Booking({ panel, classId, priceBdt }: { panel: BookingPanel; classId: s
             paid by then, it goes back to other students.
           </p>
           <PayForm bookingId={panel.bookingId} priceBdt={priceBdt} />
+          <CancelBookingForm who="student" bookingId={panel.bookingId} paid={false} />
         </>
       );
     case "full":

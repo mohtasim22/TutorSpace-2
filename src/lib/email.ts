@@ -113,3 +113,22 @@ export function tutorRejectedEmail(name: string, reason: string, url: string) {
     ${emailButton("Edit your profile", url)}`),
     };
 }
+// Sent when money goes back to a student without them asking: their payment came after the
+// last seat was taken, or the tutor or an admin cancelled their booking.
+export function refundStartedEmail(name: string, why: string, amount: string, url: string) {
+    return {
+        subject: "Your TutorSpace payment is being refunded",
+        text: [
+            `Hi ${name},`,
+            "",
+            why,
+            `We have asked SSLCommerz to return ${amount} to you in full. You can follow it under My classes:`,
+            url,
+        ].join("\n"),
+        html: emailFrame(`
+    <p style="margin:0 0 12px">Hi ${escapeHtml(name)},</p>
+    <p style="margin:0 0 12px;color:#b9c7be">${escapeHtml(why)}</p>
+    <p style="margin:0 0 20px;color:#b9c7be">We have asked SSLCommerz to return ${escapeHtml(amount)} to you in full. You can follow it under My classes.</p>
+    ${emailButton("Open My classes", url)}`),
+    };
+}

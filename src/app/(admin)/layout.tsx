@@ -6,6 +6,7 @@ import { requireRole } from "@/server/auth/session";
 const NAV: NavItem[] = [
   { href: "/admin", label: "Home" },
   { href: "/admin/tutors", label: "Tutors" },
+  { href: "/admin/payments", label: "Payments" },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
