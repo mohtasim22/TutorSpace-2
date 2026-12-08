@@ -5,6 +5,7 @@ import { requireRole } from "@/server/auth/session";
 // Every page in this group is for students only. Links are added here as pages are built.
 const NAV: NavItem[] = [
   { href: "/student", label: "Home" },
+  { href: "/student/bookings", label: "My classes" },
   { href: "/tutors", label: "Find a tutor" },
 ];
 

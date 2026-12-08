@@ -14,7 +14,7 @@ export default function Home() {
       </h1>
       <p className="max-w-xl text-lg text-muted-foreground">
         Live classes with Bangladeshi tutors. Find a tutor and see their
-        upcoming classes; booking a seat opens soon.
+        upcoming classes, book a seat and pay with card, bKash, Nagad or Rocket.
       </p>
       <div className="flex flex-wrap gap-3">
         <Button asChild size="lg">

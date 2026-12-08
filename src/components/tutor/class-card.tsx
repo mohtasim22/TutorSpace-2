@@ -5,7 +5,8 @@ import { formatClassTime } from "@/lib/time";
 type ClassSummary = { id: string; title: string; startsAt: Date; endsAt: Date; capacity: number; priceBdt: number };
 
 // One class in a list. With `href` the whole card is a link (to edit it, or to its public page).
-export function ClassCard({ item, href }: { item: ClassSummary; href?: string }) {
+// `children` adds lines at the bottom (the tutor's list shows who has booked).
+export function ClassCard({ item, href, children }: { item: ClassSummary; href?: string; children?: React.ReactNode }) {
   const body = (
     <>
       <span className="font-bold">{item.title}</span>
@@ -13,6 +14,7 @@ export function ClassCard({ item, href }: { item: ClassSummary; href?: string })
       <span className="text-sm text-faint tabular-nums">
         {item.capacity === 1 ? "1 seat (one-to-one)" : `${item.capacity} seats`} · {formatBdt(item.priceBdt)} per seat
       </span>
+      {children}
     </>
   );
   if (!href) return <div className="flex flex-col gap-1 rounded-xl bg-card p-5">{body}</div>;

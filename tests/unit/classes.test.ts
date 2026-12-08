@@ -5,7 +5,7 @@ const db = vi.hoisted(() => {
   const db = {
     tutorProfile: { findUnique: vi.fn() },
     course: { findFirst: vi.fn() },
-    classSlot: { create: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn(), delete: vi.fn() },
+    classSlot: { create: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), updateMany: vi.fn(), delete: vi.fn() },
     booking: { count: vi.fn(), deleteMany: vi.fn() },
     payment: { count: vi.fn() },
     $queryRaw: vi.fn(),
@@ -18,7 +18,7 @@ const { requireRole } = vi.hoisted(() => ({ requireRole: vi.fn() }));
 vi.mock("@/server/auth/session", () => ({ requireRole }));
 vi.mock("@/lib/db", () => ({ db }));
 
-import { createClass, deleteClass, updateClass } from "@/server/classes/classes";
+import { createClass, deleteClass, listCourseClasses, updateClass } from "@/server/classes/classes";
 import { classSchema, endTime, hasStarted } from "@/server/classes/rules";
 
 // "Now" in these tests: Fri 11 Dec 2026, 10:00 am in Dhaka (04:00 UTC).
@@ -231,5 +231,26 @@ describe("deleteClass", () => {
     expect(db.booking.deleteMany.mock.invocationCallOrder[0]).toBeLessThan(
       db.classSlot.delete.mock.invocationCallOrder[0],
     );
+  });
+});
+
+describe("listCourseClasses", () => {
+  it("shows the tutor who booked: paid students' names only, and seats being paid for", async () => {
+    db.classSlot.findMany.mockResolvedValue([
+      {
+        id: "class1",
+        capacity: 5,
+        bookings: [{ student: { name: "Rahim" } }, { student: { name: "Karim" } }],
+        _count: { bookings: 1 },
+      },
+    ]);
+    await expect(listCourseClasses("course1", now)).resolves.toEqual([
+      { id: "class1", capacity: 5, students: ["Rahim", "Karim"], seatsHeld: 1 },
+    ]);
+    const query = db.classSlot.findMany.mock.calls[0][0];
+    expect(query.where).toEqual({ courseId: "course1", tutor: { userId: "user1" } });
+    expect(query.select.bookings.where).toEqual({ status: { in: ["CONFIRMED", "COMPLETED"] } });
+    expect(query.select.bookings.select).toEqual({ student: { select: { name: true } } });
+    expect(query.select._count.select.bookings.where).toEqual({ status: "HELD", holdExpiresAt: { gt: now } });
   });
 });

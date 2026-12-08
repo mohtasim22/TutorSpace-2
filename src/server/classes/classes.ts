@@ -39,14 +39,28 @@ const classFields = {
   priceBdt: true,
 } as const;
 
-// The classes of one of the signed-in tutor's courses, earliest first.
-export async function listCourseClasses(courseId: string) {
+// The classes of one of the signed-in tutor's courses, earliest first, with who has booked:
+// the names of students who paid (never their email or phone) and how many seats are held.
+export async function listCourseClasses(courseId: string, now: Date) {
   const user = await requireRole("TUTOR");
-  return db.classSlot.findMany({
+  const classes = await db.classSlot.findMany({
     where: { courseId, tutor: { userId: user.id } },
     orderBy: { startsAt: "asc" },
-    select: classFields,
+    select: {
+      ...classFields,
+      bookings: {
+        where: { status: { in: ["CONFIRMED", "COMPLETED"] } },
+        orderBy: { confirmedAt: "asc" },
+        select: { student: { select: { name: true } } },
+      },
+      _count: { select: { bookings: { where: { status: "HELD", holdExpiresAt: { gt: now } } } } },
+    },
   });
+  return classes.map(({ bookings, _count, ...item }) => ({
+    ...item,
+    students: bookings.map((b) => b.student.name),
+    seatsHeld: _count.bookings,
+  }));
 }
 
 // One class, found only if it belongs to the signed-in tutor.

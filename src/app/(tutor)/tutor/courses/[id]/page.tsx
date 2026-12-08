@@ -29,12 +29,16 @@ export default async function TutorCoursePage({
 }) {
   await requireRole("TUTOR");
   const { id } = await params;
-  const [course, profile, classes] = await Promise.all([getMyCourse(id), getMyTutorProfile(), listCourseClasses(id)]);
+  const now = await pageNow();
+  const [course, profile, classes] = await Promise.all([
+    getMyCourse(id),
+    getMyTutorProfile(),
+    listCourseClasses(id, now),
+  ]);
   if (!course) notFound();
   const { saved } = await searchParams;
   const approved = profile?.status === "APPROVED";
   const archived = course.status === "ARCHIVED";
-  const now = await pageNow();
   const upcoming = classes.filter((c) => !hasStarted(c.startsAt, now));
   const started = classes.filter((c) => hasStarted(c.startsAt, now)).reverse(); // most recent first
 
@@ -92,7 +96,9 @@ export default async function TutorCoursePage({
           <ul className="flex flex-col gap-3">
             {upcoming.map((item) => (
               <li key={item.id}>
-                <ClassCard item={item} href={approved ? `/tutor/classes/${item.id}/edit` : undefined} />
+                <ClassCard item={item} href={approved ? `/tutor/classes/${item.id}/edit` : undefined}>
+                  <Booked students={item.students} held={item.seatsHeld} capacity={item.capacity} />
+                </ClassCard>
               </li>
             ))}
           </ul>
@@ -108,12 +114,27 @@ export default async function TutorCoursePage({
           <ul className="flex flex-col gap-3">
             {started.map((item) => (
               <li key={item.id}>
-                <ClassCard item={item} />
+                <ClassCard item={item}>
+                  <Booked students={item.students} held={0} capacity={item.capacity} />
+                </ClassCard>
               </li>
             ))}
           </ul>
         </section>
       )}
     </>
+  );
+}
+// Who has booked a class: the paid students by name, and seats held by someone paying now.
+function Booked({ students, held, capacity }: { students: string[]; held: number; capacity: number }) {
+  const taken = students.length + held;
+  return (
+    <span className="text-sm">
+      <span className="font-semibold tabular-nums">
+        {taken} of {capacity} taken
+      </span>
+      {held > 0 && <span className="text-faint"> ({held} being paid for)</span>}
+      {students.length > 0 && <span className="text-muted-foreground"> · {students.join(", ")}</span>}
+    </span>
   );
 }
