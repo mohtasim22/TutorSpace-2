@@ -96,8 +96,11 @@ describe("bookingPanel", () => {
     db.user.findUnique.mockResolvedValue({ phone: "01712345678", bookings: [{ status: "CONFIRMED", holdExpiresAt: now }] });
     await expect(bookingPanel("class1", 0, now)).resolves.toEqual({ kind: "confirmed" });
     const until = new Date("2026-12-11T04:15:00Z");
-    db.user.findUnique.mockResolvedValue({ phone: "01712345678", bookings: [{ status: "HELD", holdExpiresAt: until }] });
-    await expect(bookingPanel("class1", 0, now)).resolves.toEqual({ kind: "held", until });
+    db.user.findUnique.mockResolvedValue({
+      phone: "01712345678",
+      bookings: [{ id: "booking1", status: "HELD", holdExpiresAt: until }],
+    });
+    await expect(bookingPanel("class1", 0, now)).resolves.toEqual({ kind: "held", bookingId: "booking1", until });
     expect(db.user.findUnique.mock.calls[0][0].select.bookings.where).toEqual({
       classId: "class1",
       OR: [{ status: "CONFIRMED" }, { status: "HELD", holdExpiresAt: { gt: now } }],

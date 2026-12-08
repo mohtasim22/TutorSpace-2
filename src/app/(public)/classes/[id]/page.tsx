@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BookSeatForm } from "@/components/booking/book-seat-form";
+import { PayForm } from "@/components/booking/pay-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatBdt } from "@/lib/money";
@@ -12,8 +13,23 @@ import { pageNow } from "@/server/time";
 
 export const metadata: Metadata = { title: "Class · TutorSpace" };
 
-export default async function ClassPage({ params }: { params: Promise<{ id: string }> }) {
+// After the payment page, the student comes back with ?payment=…; it only picks a message.
+const PAYMENT_NOTES: Record<string, string> = {
+  checking: "Thanks. We're checking your payment with SSLCommerz; your seat shows Booked once it's confirmed.",
+  "not-completed": "The payment wasn't completed. You can try again while your seat is held.",
+  unavailable: "The payment page couldn't be opened. Please try again.",
+};
+
+export default async function ClassPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { id } = await params;
+  const { payment } = await searchParams;
+  const note = typeof payment === "string" && Object.hasOwn(PAYMENT_NOTES, payment) ? PAYMENT_NOTES[payment] : null;
   const now = await pageNow();
   const item = await getPublicClass(id, now);
   // Started, archived, unapproved tutor, or no such class: the same "not found".
@@ -68,6 +84,7 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
         <h2 id="book" className="font-heading text-2xl font-bold">
           Book a seat
         </h2>
+        {note && <p className="text-muted-foreground">{note}</p>}
         <Booking panel={panel} classId={item.id} priceBdt={item.priceBdt} />
       </section>
     </>
@@ -102,6 +119,7 @@ function Booking({ panel, classId, priceBdt }: { panel: BookingPanel; classId: s
             Your seat is held until <span className="tabular-nums">{formatClock(panel.until)}</span>. If it isn&apos;t
             paid by then, it goes back to other students.
           </p>
+          <PayForm bookingId={panel.bookingId} priceBdt={priceBdt} />
         </>
       );
     case "full":

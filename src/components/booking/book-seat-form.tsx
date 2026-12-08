@@ -43,7 +43,8 @@ export function BookSeatForm({ classId, needsPhone, priceBdt }: { classId: strin
         </Field>
       )}
       <p className="text-muted-foreground">
-        Your seat is held for 15 minutes while you pay <span className="tabular-nums">{formatBdt(priceBdt)}</span>.
+        Your seat is held for 15 minutes while you pay <span className="tabular-nums">{formatBdt(priceBdt)}</span> on the
+        SSLCommerz payment page (card, bKash, Nagad, Rocket or bank).
       </p>
       {message && <FieldError>{message}</FieldError>}
       <Button type="submit" size="lg" disabled={pending} className="self-start">

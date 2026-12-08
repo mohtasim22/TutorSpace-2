@@ -1,0 +1,158 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createSession, paymentConfig, validatePayment, type PaymentConfig } from "@/server/payments/sslcommerz";
+
+// The gateway is replaced by a stand-in for fetch, so no real request is made.
+const fetchMock = vi.fn();
+const config: PaymentConfig = {
+  storeId: "store1",
+  storePassword: "secret1",
+  baseUrl: "https://sandbox.sslcommerz.com",
+  appUrl: "https://tutorspace.example",
+};
+const input = {
+  tranId: "TS123",
+  amountBdt: 500,
+  productName: 'Seat in "Newton\'s laws"',
+  customer: { name: "Rahim", email: "rahim@example.com", phone: "01712345678" },
+};
+const answer = (body: unknown, status = 200) => ({ ok: status < 400, status, json: async () => body });
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  vi.stubGlobal("fetch", fetchMock);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+describe("paymentConfig", () => {
+  it("is missing until every setting is there", () => {
+    vi.stubEnv("SSLCOMMERZ_STORE_ID", "store1");
+    vi.stubEnv("SSLCOMMERZ_STORE_PASSWORD", "secret1");
+    vi.stubEnv("SSLCOMMERZ_BASE_URL", "https://sandbox.sslcommerz.com/");
+    vi.stubEnv("BETTER_AUTH_URL", "");
+    expect(paymentConfig()).toBeNull();
+    vi.stubEnv("BETTER_AUTH_URL", "https://tutorspace.example/");
+    expect(paymentConfig()).toEqual(config);
+  });
+});
+
+describe("createSession", () => {
+  it("asks for a BDT payment page with our return addresses and fixed address fields", async () => {
+    fetchMock.mockResolvedValue(
+      answer({ status: "SUCCESS", GatewayPageURL: "https://sandbox.sslcommerz.com/EasyCheckOut/abc" }),
+    );
+    await expect(createSession(config, input)).resolves.toEqual({
+      ok: true,
+      gatewayUrl: "https://sandbox.sslcommerz.com/EasyCheckOut/abc",
+    });
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://sandbox.sslcommerz.com/gwprocess/v4/api.php");
+    const sent = Object.fromEntries(options.body as URLSearchParams);
+    expect(sent).toMatchObject({
+      store_id: "store1",
+      store_passwd: "secret1",
+      total_amount: "500.00",
+      currency: "BDT",
+      tran_id: "TS123",
+      success_url: "https://tutorspace.example/api/payments/return?result=success",
+      fail_url: "https://tutorspace.example/api/payments/return?result=fail",
+      cancel_url: "https://tutorspace.example/api/payments/return?result=cancel",
+      ipn_url: "https://tutorspace.example/api/payments/ipn",
+      cus_name: "Rahim",
+      cus_email: "rahim@example.com",
+      cus_phone: "01712345678",
+      cus_country: "Bangladesh",
+      shipping_method: "NO",
+      product_profile: "non-physical-goods",
+    });
+  });
+
+  it("takes double quotes out of names (the gateway fails on them)", async () => {
+    fetchMock.mockResolvedValue(answer({ status: "SUCCESS", GatewayPageURL: "https://sandbox.sslcommerz.com/x" }));
+    await createSession(config, { ...input, customer: { ...input.customer, name: 'Rahim "Ray" Uddin' } });
+    const sent = Object.fromEntries(fetchMock.mock.calls[0][1].body as URLSearchParams);
+    expect(sent.cus_name).toBe("Rahim Ray Uddin");
+    expect(sent.product_name).toBe("Seat in Newton's laws");
+  });
+
+  it("passes on the gateway's reason when it refuses", async () => {
+    fetchMock.mockResolvedValue(answer({ status: "FAILED", failedreason: "Store Credential Error Or Store is De-active" }));
+    await expect(createSession(config, input)).resolves.toEqual({
+      ok: false,
+      reason: "Store Credential Error Or Store is De-active",
+    });
+  });
+
+  it("never sends a student to an address that isn't SSLCommerz", async () => {
+    for (const address of ["https://evil.example/pay", "http://sandbox.sslcommerz.com/x", "https://sslcommerz.com.evil.example/x"]) {
+      fetchMock.mockResolvedValue(answer({ status: "SUCCESS", GatewayPageURL: address }));
+      await expect(createSession(config, input)).resolves.toMatchObject({ ok: false });
+    }
+  });
+
+  it("copes with no answer, or an answer it can't read", async () => {
+    fetchMock.mockRejectedValue(new Error("timeout"));
+    await expect(createSession(config, input)).resolves.toMatchObject({ ok: false });
+    fetchMock.mockResolvedValue(answer("<html>"));
+    await expect(createSession(config, input)).resolves.toMatchObject({ ok: false });
+    fetchMock.mockResolvedValue(answer(null, 500));
+    await expect(createSession(config, input)).resolves.toEqual({
+      ok: false,
+      reason: "The payment gateway had an error (HTTP 500).",
+    });
+  });
+});
+
+describe("validatePayment", () => {
+  const valid = {
+    status: "VALID",
+    tran_id: "TS123",
+    val_id: "val1",
+    amount: "500.00",
+    currency: "BDT",
+    bank_tran_id: "bank1",
+    risk_level: "0",
+  };
+
+  it("asks the Validation API about the val_id, and reads a valid payment", async () => {
+    fetchMock.mockResolvedValue(answer(valid));
+    await expect(validatePayment(config, "val 1&x")).resolves.toEqual({
+      ok: true,
+      tranId: "TS123",
+      valId: "val1",
+      amount: 500,
+      currency: "BDT",
+      bankTranId: "bank1",
+      risky: false,
+    });
+    const url = new URL(String(fetchMock.mock.calls[0][0]));
+    expect(url.origin + url.pathname).toBe("https://sandbox.sslcommerz.com/validator/api/validationserverAPI.php");
+    // The val_id is sent as one value, so it can't add other parameters.
+    expect(url.searchParams.get("val_id")).toBe("val 1&x");
+    expect(url.searchParams.get("x")).toBeNull();
+    expect(url.searchParams.get("format")).toBe("json");
+  });
+
+  it("accepts VALIDATED (already checked once) and reads the risk flag", async () => {
+    fetchMock.mockResolvedValue(answer({ ...valid, status: "VALIDATED", risk_level: 1 }));
+    await expect(validatePayment(config, "val1")).resolves.toMatchObject({ ok: true, risky: true });
+  });
+
+  it("treats every other status, a missing detail or an unreadable answer as not paid", async () => {
+    for (const body of [
+      { ...valid, status: "INVALID_TRANSACTION" },
+      { ...valid, status: "FAILED" },
+      { ...valid, tran_id: undefined },
+      { ...valid, amount: "lots" },
+      { ...valid, amount: null },
+      "<html>",
+    ]) {
+      fetchMock.mockResolvedValue(answer(body));
+      await expect(validatePayment(config, "val1")).resolves.toMatchObject({ ok: false });
+    }
+    fetchMock.mockRejectedValue(new Error("timeout"));
+    await expect(validatePayment(config, "val1")).resolves.toMatchObject({ ok: false });
+  });
+});

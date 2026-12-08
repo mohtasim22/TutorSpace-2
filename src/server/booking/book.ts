@@ -52,7 +52,7 @@ export type BookingPanel =
   | { kind: "signed-out" }
   | { kind: "not-a-student" }
   | { kind: "confirmed" }
-  | { kind: "held"; until: Date }
+  | { kind: "held"; bookingId: string; until: Date }
   | { kind: "full" }
   | { kind: "open"; needsPhone: boolean };
 
@@ -67,14 +67,14 @@ export async function bookingPanel(classId: string, seatsLeft: number, now: Date
       phone: true,
       bookings: {
         where: { classId, OR: [{ status: "CONFIRMED" }, { status: "HELD", holdExpiresAt: { gt: now } }] },
-        select: { status: true, holdExpiresAt: true },
+        select: { id: true, status: true, holdExpiresAt: true },
         take: 1,
       },
     },
   });
   const mine = student?.bookings[0];
   if (mine?.status === "CONFIRMED") return { kind: "confirmed" };
-  if (mine) return { kind: "held", until: mine.holdExpiresAt };
+  if (mine) return { kind: "held", bookingId: mine.id, until: mine.holdExpiresAt };
   if (seatsLeft === 0) return { kind: "full" };
   return { kind: "open", needsPhone: !student?.phone };
 }
