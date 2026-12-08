@@ -15,7 +15,10 @@ export const metadata: Metadata = { title: "Class · TutorSpace" };
 
 // After the payment page, the student comes back with ?payment=…; it only picks a message.
 const PAYMENT_NOTES: Record<string, string> = {
+  paid: "Payment received. Your seat is booked.",
   checking: "Thanks. We're checking your payment with SSLCommerz; your seat shows Booked once it's confirmed.",
+  "no-seat": "Your payment arrived after the last seat was taken, so it will be refunded in full.",
+  review: "SSLCommerz asked us to check this payment. An admin will confirm your seat or refund you.",
   "not-completed": "The payment wasn't completed. You can try again while your seat is held.",
   unavailable: "The payment page couldn't be opened. Please try again.",
 };
