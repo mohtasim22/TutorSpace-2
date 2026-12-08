@@ -127,10 +127,75 @@ good one accepted.
   redirect* is a site that can be made to forward visitors to any other site,
   a common trick in phishing.)
 
-## 6. Tests and checks so far
+## 6. Paying with SSLCommerz (stage 3c)
 
-- **95 rule tests in 16 files** (28 new in 3b), plus typecheck, lint and build,
-  on every push.
+- **SSLCommerz** is a Bangladeshi payment gateway (cards, bKash, Nagad, Rocket,
+  bank). We use its *sandbox*, a test copy where no real money moves.
+- **Our own small client** (`src/server/payments/sslcommerz.ts`), no SDK: two
+  calls with plain `fetch`, and every answer is checked with Zod (a list of the
+  fields we expect and their types) before any of it is used.
+- **Book a seat goes straight to the payment page:**
+  1. the seat is held (stage 3b);
+  2. a **Payment** row is saved with a new transaction id (`tran_id`, "TS" + 26
+     random characters, under the gateway's limit of 30) **before** SSLCommerz is
+     called, so anything SSLCommerz later says about it finds its booking;
+  3. SSLCommerz is asked for a payment page with the price in taka, our return
+     addresses and the student's name, email and phone;
+  4. the student is sent there, but only if the address really is
+     `https://…sslcommerz.com`.
+- If the page can't be opened, the seat stays held and the class page offers
+  **Pay ৳500** again while the hold lasts. Each try gets a new `tran_id`.
+- **Secrets:** the store id and password are server settings, never sent to the
+  browser and never in a `NEXT_PUBLIC_` variable.
+- **Found in the sandbox:** a double quote in a name (`"`) makes SSLCommerz fail
+  with an error and an empty answer. Names are now sent without double quotes,
+  and a test covers it. (The "couldn't open the page" path worked correctly the
+  first time this happened.)
+
+## 7. Confirming a payment: one function, and only SSLCommerz's word (stage 3d)
+
+- **The problem:** after paying, two messages arrive, in any order: the
+  student's **browser** comes back to our return address, and SSLCommerz's
+  **server** calls our IPN address (*Instant Payment Notification*: a message
+  sent server to server, so it arrives even if the student closes the browser).
+  Both are just web requests. **Anyone could send one with made-up fields.**
+- **The rule:** nothing in those requests is believed. Both call the same
+  function, `confirmPayment(val_id)`, which takes only the `val_id` and asks
+  SSLCommerz's **Validation API** what it means. A booking is confirmed only if
+  the answer is `VALID` (or `VALIDATED`, meaning "already checked once"), the
+  `tran_id` is one we created, the amount is exactly the booking's price and the
+  currency is BDT.
+- **Then, under the class lock** (the same lock as booking a seat):
+  - this payment already handled? → change nothing (*idempotent*: doing it twice
+    has the same effect as doing it once). The second of the two messages lands
+    here;
+  - SSLCommerz marked it risky? → recorded, **not** confirmed, for an admin;
+  - the booking is cancelled, already paid, finished, or the class has started?
+    → never changed; the payment is recorded as **"paid, no seat"** and refunded
+    in M3b;
+  - the hold is still running → **CONFIRMED**;
+  - **late payment** (after the 15 minutes; SSLCommerz's page has no time limit
+    we can set): confirmed if a seat is still free, otherwise "paid, no seat".
+    If the student booked again meanwhile and hasn't paid that new hold, the
+    paid booking takes its place.
+- **A failed or cancelled payment** changes nothing; the student is shown "The
+  payment wasn't completed" and can pay again while the hold lasts.
+- **The IPN always answers a plain "OK"**, whatever happened, so a caller learns
+  nothing about our records.
+
+## 8. My classes and who booked (stage 3e)
+
+- **Students:** a **My classes** page (and the next three on their home page):
+  Booked, Seat held (with "Pay now"), Finished, Refund due, or Payment being
+  checked. A hold that simply ran out unpaid is not listed.
+- **Tutors:** each class on the course page shows "2 of 5 taken", how many seats
+  are being paid for right now, and the **names** of the students who paid
+  (never their email or phone).
+- The home page now says booking and paying are open.
+
+## 9. Tests and checks so far
+
+- **136 tests in 23 files**, plus typecheck, lint and build, on every push.
 - **3a:** the room limit below seats taken is refused **after** the lock is
   taken; the seat count includes only paid seats and unexpired holds; delete is
   refused for taken seats and for payment history; unpaid holds are removed
@@ -146,8 +211,22 @@ good one accepted.
   one and 7 are told "full". **With the lock removed on purpose, all 10 got a
   seat**: the overbooking bug of v1. So the test proves the lock is what
   prevents it. The test removes everything it made.
+- **3c–3e:** the gateway client sends the right fields, refuses a page address
+  that isn't SSLCommerz, removes double quotes, and treats every unclear answer as
+  "not paid"; a payment starts only for the student's own unexpired hold, and its
+  Payment row is saved before the gateway is called; the confirm function trusts
+  only the Validation API, checks amount and currency, is idempotent, never
+  touches a cancelled booking, never confirms a risky payment, and handles late
+  payments; the return address and the IPN pass only the `val_id` on; the lists
+  show only the signed-in student's bookings and only students' names to tutors.
+- **Two more real-database race tests** (Neon `test` branch):
+  - the IPN and the browser confirming **at the same moment**: confirmed once,
+    the other sees "already done". **With the lock removed on purpose, both
+    went ahead** and the test failed;
+  - a late payment and a new booking racing for the **last seat**: exactly one
+    of them gets it, the other is "full" or "paid, no seat" (to be refunded).
 - **Mutation checks:** I removed the room-limit check, the seats check, the
-  payments check and the lock one at a time; each time a test failed.
+  payments check, the lock (in booking and in confirming), the SSLCommerz address check, the VALID check and the hold-expiry check one at a time; each time a test failed.
 - **Hands-on:** 3a on the laptop (a class created, its room limit edited from 5
   to 3, then deleted). 3b in a scripted browser with throwaway accounts: a
   visitor sees "1 of 1 left" and Sign in to book; a student is asked for a phone
@@ -155,6 +234,12 @@ good one accepted.
   second student sees "Every seat is taken", signs in from the class and comes
   back to it; when the first hold runs out the second student gets the seat; a
   `?next` to another site is ignored; a tutor gets no Book button.
+  3c–3e against the **real SSLCommerz sandbox**: booking opened its payment page
+  ("PAY 500 BDT"); closing it came back with "not completed" and Pay again; paying
+  with the sandbox test card came back **Booked**, with the booking CONFIRMED and
+  the payment PAID in the database; posting the same `val_id` to the IPN
+  afterwards changed nothing; a made-up IPN got the same "OK"; My classes, the
+  student home and the tutor's list all showed the booking.
 
 ### A problem found while doing 3a (worth telling)
 
@@ -167,17 +252,18 @@ written exactly the way PostgreSQL stores it, and Prisma confirms the schema
 file and the database match. Lesson: a database change is checked against a
 real database, not only on paper.
 
-## 7. Known limits so far
+## 10. Known limits so far
 
 | Limit | Why it is acceptable now |
 |---|---|
-| A held seat can't be paid yet | Payment is stage 3c–3d |
-| No booking lists yet | Stage 3e |
+| "Paid, no seat" and risky payments are recorded but not yet refunded or reviewed | M3b (refunds, admin check) |
+| The IPN can't reach a laptop | It works on the live site; locally the browser's return confirms. Both call the same function |
+| No email when a booking is confirmed | Notifications come in M7 |
 | Sign-up doesn't bring you back to the class (only sign-in does) | A new student lands on their home page and finds the class again; small, can be added later |
 | Cancel and refunds | M3b |
 | `COMPLETED` is never set yet | Set after the class ends (M4/M7) |
 
-## 8. Likely questions
+## 11. Likely questions
 
 **"Why not just check 'seats left' in the page before booking?"**
 The page can be out of date, and two people can look at the same moment. The
@@ -199,3 +285,17 @@ The seat-race test does exactly this with 10 students, on a real database.
 **"Why ask for a phone number?"**
 SSLCommerz requires one for every payment. It is asked once, checked as a
 Bangladeshi mobile number, and never shown to tutors or other students.
+
+**"What stops someone faking a payment by posting to your return or IPN address?"**
+Nothing they post is believed. Only the `val_id` is taken, and our server asks
+SSLCommerz's Validation API (with our secret store password) what it means. A
+made-up `val_id` comes back "not valid", and nothing changes.
+
+**"The IPN and the browser both arrive. Does the student get confirmed twice?"**
+No. Both call the same function under the same lock; the second one finds the
+payment already handled and changes nothing. A real-database test sends both at
+the same moment.
+
+**"What if the payment arrives after the 15-minute hold?"**
+If a seat is still free, the booking is confirmed anyway. If the room filled up
+meanwhile, the payment is recorded as "paid, no seat" and refunded in full (M3b).

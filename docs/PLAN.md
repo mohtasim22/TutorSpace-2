@@ -31,9 +31,10 @@ built · 5 Data model compared with v1 · 6 Milestones · 7 How we work ·
 - **Now:** M3a · Booking & payment (plan approved 2026-12-06). Step 0 is
   done (the live site now uses Neon `main`; laptop and previews use `dev`).
   3a is done (Booking and Payment tables; the class lock for room limit and
-  delete). 3b is done (class page, book a seat with a 15-minute hold under the
-  lock, phone asked once, seat-race test; 95 tests). Next: 3c, the SSLCommerz
-  client and starting the payment. Briefing so
+  delete), 3b (class page, book a seat under the lock, seat-race test), 3c
+  (SSLCommerz payment page), 3d (one confirm function for the IPN and the
+  return, trusting only the Validation API) and 3e (My classes, who booked).
+  136 tests. Next: the M3a gate on the live site. Briefing so
   far: [M3a-booking-and-payment](briefings/M3a-booking-and-payment.md).
 - **Progress:** tick steps in [§6](#6-milestones) here and on the
   [TutorSpace Walkthrough](https://claude.ai/artifact/BjkWpW1EjkBRHQiawbf2pj)
@@ -300,9 +301,9 @@ profile; editing a started class is refused by the server.
 - [x] Step 0: live site on Neon `main`, laptop and previews on `dev` (they had shared `dev`)
 - [x] 3a: `Booking` and `Payment` tables, phone on the user; room limit not below seats taken, no delete with bookings
 - [x] 3b: public class page with seats left / Full; book a seat (15-minute hold in one locked transaction); phone asked once; seat-race test
-- [ ] 3c: SSLCommerz client (`fetch` + Zod, `src/server/payments/sslcommerz.ts`) and start the payment
-- [ ] 3d: one confirm function for the IPN and return routes (Validation API)
-- [ ] 3e: booking lists for students and tutors; hold expiry shown
+- [x] 3c: SSLCommerz client (`fetch` + Zod, `src/server/payments/sslcommerz.ts`) and start the payment
+- [x] 3d: one confirm function for the IPN and return routes (Validation API)
+- [x] 3e: booking lists for students and tutors; hold expiry shown
 - [ ] M3a gate passed and defence briefing written
 
 **Decisions (approved 2026-12-06)**
