@@ -241,6 +241,29 @@ good one accepted.
   afterwards changed nothing; a made-up IPN got the same "OK"; My classes, the
   student home and the tutor's list all showed the booking.
 
+### The gate on the live site (2026-12-08)
+
+A script drove a real browser on https://tutor-space-gules.vercel.app with
+throwaway accounts; the admin (me) approved the test tutor by hand.
+
+| Check | Result |
+|---|---|
+| Tutor makes a 2-seat class at ৳500; visitors see "2 of 2 left" | Passed |
+| Student A books → the SSLCommerz sandbox page opens | Passed |
+| A pays with the test card → back on the class page, "Payment received. Your seat is booked." and Booked in My classes | Passed |
+| Student B pays, but the browser's way back to our site is **blocked**, so only SSLCommerz's own message (the IPN) can reach us | The IPN arrived and was checked with the Validation API: B's booking changed to "Payment being checked" |
+| The class shows **Full** to visitors | Passed |
+| The tutor sees "2 of 2 taken (1 being paid for) · Gate Student A" | Passed |
+| A made-up IPN gets the same plain "OK" and changes nothing | Passed |
+
+**What happened with B (worth telling):** SSLCommerz answered "valid, but
+risky" (its own fraud flag, `risk_level` 1), most likely because the same test
+card paid twice within a few minutes. Our rule is that a risky payment is never
+confirmed by itself, so B was not given the seat; the hold simply ran out after
+15 minutes. In M3b the admin reviews such payments and accepts or refunds them.
+So the live gate proved two things at once: the IPN really reaches the live
+site, and the server does not trust a payment just because money moved.
+
 ### A problem found while doing 3a (worth telling)
 
 The "one active seat" rule was first written as `status IN ('HELD',
@@ -257,7 +280,7 @@ real database, not only on paper.
 | Limit | Why it is acceptable now |
 |---|---|
 | "Paid, no seat" and risky payments are recorded but not yet refunded or reviewed | M3b (refunds, admin check) |
-| The IPN can't reach a laptop | It works on the live site; locally the browser's return confirms. Both call the same function |
+| The IPN can't reach a laptop | It works on the live site (proved at the gate); locally the browser's return confirms. Both call the same function |
 | No email when a booking is confirmed | Notifications come in M7 |
 | Sign-up doesn't bring you back to the class (only sign-in does) | A new student lands on their home page and finds the class again; small, can be added later |
 | Cancel and refunds | M3b |
