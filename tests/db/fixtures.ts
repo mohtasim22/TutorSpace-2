@@ -10,8 +10,12 @@ const env: Record<string, string | undefined> = { ...process.env };
 config({ path: ".env", processEnv: env, quiet: true });
 export const testDatabaseUrl = env.TEST_DATABASE_URL;
 
+// The same transaction time limits as the app's client (src/lib/db.ts).
 export function testDb() {
-  return new PrismaClient({ adapter: new PrismaNeon({ connectionString: testDatabaseUrl }) });
+  return new PrismaClient({
+    adapter: new PrismaNeon({ connectionString: testDatabaseUrl }),
+    transactionOptions: { maxWait: 10_000, timeout: 15_000 },
+  });
 }
 
 // A throwaway approved tutor, course and class starting tomorrow, plus students. Everything
