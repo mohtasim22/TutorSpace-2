@@ -50,7 +50,8 @@ export default async function StudentHomePage() {
         </section>
       )}
       <div>
-        <Button asChild size="lg">
+        {/* One yellow button per screen: a class card may show "Join class". */}
+        <Button asChild size="lg" variant={next.length > 0 ? "secondary" : "default"}>
           <Link href="/tutors">Find a tutor</Link>
         </Button>
       </div>

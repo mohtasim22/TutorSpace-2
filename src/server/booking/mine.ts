@@ -59,7 +59,7 @@ export async function listMyBookings(now: Date) {
           title: true,
           startsAt: true,
           endsAt: true,
-          course: { select: { title: true } },
+          course: { select: { id: true, title: true } },
           tutor: { select: { displayName: true } },
         },
       },

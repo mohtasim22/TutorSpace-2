@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { CancelBookingForm } from "@/components/booking/cancel-booking-form";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { liveWindow, opensAt } from "@/lib/live-window";
 import { formatBdt } from "@/lib/money";
 import { formatClassTime, formatClock } from "@/lib/time";
 import type { BookingState } from "@/server/booking/mine";
@@ -18,7 +20,7 @@ type Item = {
     title: string;
     startsAt: Date;
     endsAt: Date;
-    course: { title: string };
+    course: { id: string; title: string };
     tutor: { displayName: string };
   };
 };
@@ -59,6 +61,10 @@ export function BookingCard({ item, now }: { item: Item; now: Date }) {
   const badge = BADGE[item.state];
   const open = item.class.startsAt > now && (item.state === "booked" || item.state === "held");
   const refund = refundLine(item.state, formatBdt(item.refundBdt ?? item.priceBdt));
+  // A paid seat: the Join button shows from 15 minutes before the start to 15 minutes after the
+  // end (the live class page checks again on the server).
+  const paid = item.state === "booked" || item.state === "finished";
+  const window = paid ? liveWindow(item.class, now) : null;
   return (
     <div className="flex flex-col gap-1 rounded-xl bg-card p-5">
       <div className="flex flex-wrap items-center gap-2">
@@ -82,6 +88,25 @@ export function BookingCard({ item, now }: { item: Item; now: Date }) {
         </Link>
       )}
       {refund && <span className="text-muted-foreground">{refund}</span>}
+      {window === "open" && (
+        <Button asChild size="lg" className="mt-2 self-start">
+          <Link href={`/live/${item.class.id}`}>Join class</Link>
+        </Button>
+      )}
+      {window === "before" && item.state === "booked" && (
+        <span className="text-sm text-muted-foreground">
+          The class opens at <span className="tabular-nums">{formatClock(opensAt(item.class.startsAt))}</span>, 15
+          minutes before the start.
+        </span>
+      )}
+      {paid && (
+        <Link
+          href={`/courses/${item.class.course.id}/materials`}
+          className="self-start text-sm font-semibold text-primary underline-offset-4 hover:underline"
+        >
+          Course notes →
+        </Link>
+      )}
       {item.canCancel && (
         <div className="mt-2">
           {item.state === "held" ? (

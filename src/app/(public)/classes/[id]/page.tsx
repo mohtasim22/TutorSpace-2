@@ -6,6 +6,7 @@ import { CancelBookingForm } from "@/components/booking/cancel-booking-form";
 import { PayForm } from "@/components/booking/pay-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { liveWindow, opensAt } from "@/lib/live-window";
 import { formatBdt } from "@/lib/money";
 import { formatClassTime, formatClock } from "@/lib/time";
 import { bookingPanel, type BookingPanel } from "@/server/booking/book";
@@ -89,13 +90,25 @@ export default async function ClassPage({
           Book a seat
         </h2>
         {note && <p className="text-muted-foreground">{note}</p>}
-        <Booking panel={panel} classId={item.id} priceBdt={item.priceBdt} />
+        <Booking panel={panel} classId={item.id} priceBdt={item.priceBdt} live={liveWindow(item, now)} opens={opensAt(item.startsAt)} />
       </section>
     </>
   );
 }
 
-function Booking({ panel, classId, priceBdt }: { panel: BookingPanel; classId: string; priceBdt: number }) {
+function Booking({
+  panel,
+  classId,
+  priceBdt,
+  live,
+  opens,
+}: {
+  panel: BookingPanel;
+  classId: string;
+  priceBdt: number;
+  live: "before" | "open" | "ended";
+  opens: Date;
+}) {
   switch (panel.kind) {
     case "signed-out":
       return (
@@ -112,7 +125,19 @@ function Booking({ panel, classId, priceBdt }: { panel: BookingPanel; classId: s
       return (
         <>
           <Badge variant="success">Booked</Badge>
-          <p className="text-muted-foreground">You have a seat in this class.</p>
+          <p className="text-muted-foreground">
+            You have a seat in this class.{" "}
+            {live === "before" && (
+              <>
+                It opens at <span className="tabular-nums">{formatClock(opens)}</span>, 15 minutes before the start.
+              </>
+            )}
+          </p>
+          {live === "open" && (
+            <Button asChild size="lg" className="self-start">
+              <Link href={`/live/${classId}`}>Join class</Link>
+            </Button>
+          )}
           <CancelBookingForm
             who="student"
             bookingId={panel.bookingId}

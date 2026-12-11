@@ -5,6 +5,7 @@ import { setCourseArchivedAction } from "@/app/(tutor)/tutor/courses/actions";
 import { ClassCard } from "@/components/tutor/class-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { liveWindow } from "@/lib/live-window";
 import { requireRole } from "@/server/auth/session";
 import { listCourseClasses } from "@/server/classes/classes";
 import { hasStarted } from "@/server/classes/rules";
@@ -41,6 +42,9 @@ export default async function TutorCoursePage({
   const archived = course.status === "ARCHIVED";
   const upcoming = classes.filter((c) => !hasStarted(c.startsAt, now));
   const started = classes.filter((c) => hasStarted(c.startsAt, now)).reverse(); // most recent first
+  // A class whose room is open now (15 minutes before the start to 15 after the end).
+  const isLive = (c: { startsAt: Date; endsAt: Date }) => liveWindow(c, now) === "open";
+  const anyLive = classes.some(isLive);
 
   return (
     <>
@@ -68,7 +72,8 @@ export default async function TutorCoursePage({
         <div className="flex flex-wrap gap-3">
           {!archived && (
             <>
-              <Button asChild size="lg">
+              {/* One yellow button per screen: while a class is live, "Start class" is the one. */}
+              <Button asChild size="lg" variant={anyLive ? "secondary" : "default"}>
                 <Link href={`/tutor/courses/${course.id}/classes/new`}>New class</Link>
               </Button>
               <Button asChild size="lg" variant="secondary">
@@ -79,10 +84,13 @@ export default async function TutorCoursePage({
           <form action={setCourseArchivedAction}>
             <input type="hidden" name="courseId" value={course.id} />
             <input type="hidden" name="archived" value={archived ? "false" : "true"} />
-            <Button type="submit" size="lg" variant={archived ? "default" : "secondary"}>
+            <Button type="submit" size="lg" variant={archived && !anyLive ? "default" : "secondary"}>
               {archived ? "Restore course" : "Archive course"}
             </Button>
           </form>
+          <Button asChild size="lg" variant="secondary">
+            <Link href={`/courses/${course.id}/materials`}>Course notes</Link>
+          </Button>
         </div>
       )}
 
@@ -99,6 +107,7 @@ export default async function TutorCoursePage({
                 <ClassCard item={item} href={approved ? `/tutor/classes/${item.id}/edit` : undefined}>
                   <Booked students={item.students} held={item.seatsHeld} capacity={item.capacity} />
                 </ClassCard>
+                {isLive(item) && <StartClass classId={item.id} />}
               </li>
             ))}
           </ul>
@@ -117,6 +126,7 @@ export default async function TutorCoursePage({
                 <ClassCard item={item}>
                   <Booked students={item.students} held={0} capacity={item.capacity} />
                 </ClassCard>
+                {isLive(item) && <StartClass classId={item.id} />}
               </li>
             ))}
           </ul>
@@ -125,6 +135,15 @@ export default async function TutorCoursePage({
     </>
   );
 }
+// The way into a live class (the live page itself runs the access check).
+function StartClass({ classId }: { classId: string }) {
+  return (
+    <Button asChild size="lg" className="mt-2">
+      <Link href={`/live/${classId}`}>Start class</Link>
+    </Button>
+  );
+}
+
 // Who has booked a class: the paid students by name, and seats held by someone paying now.
 function Booked({ students, held, capacity }: { students: string[]; held: number; capacity: number }) {
   const taken = students.length + held;

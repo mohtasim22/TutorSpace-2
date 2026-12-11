@@ -35,10 +35,15 @@ built · 5 Data model compared with v1 · 6 Milestones · 7 How we work ·
   including three real-database race tests. The live gate proved the IPN reaches
   the live site, and a payment SSLCommerz flagged as risky was held back, not
   confirmed. Briefing: [M3a-booking-and-payment](briefings/M3a-booking-and-payment.md).
-- **Now:** M3b · Cancel, refunds & late payments (plan approved 2026-12-08):
-  built and checked against the SSLCommerz sandbox; 192 tests. Next: the M3b
-  gate on the live site (needs `CRON_SECRET` on Vercel and the cron-job.org
-  job). Briefing: [M3b-refunds](briefings/M3b-refunds.md).
+- **Waiting:** M3b · Cancel, refunds & late payments (plan approved 2026-12-08):
+  built and checked against the SSLCommerz sandbox; the cron is set up on the
+  live site (401 without the secret, 200 from cron-job.org). The rest of its
+  live gate waits for the SSLCommerz sandbox, which stopped answering on
+  2026-12-11. Briefing: [M3b-refunds](briefings/M3b-refunds.md).
+- **Now:** M4 · Live class (plan approved 2026-12-11): built and checked locally
+  with a real Daily room, the tldraw board and Cloudinary; 230 tests. Next: the
+  service keys on Vercel, then the M4 gate on the live site. Briefing:
+  [M4-live-class](briefings/M4-live-class.md).
 - **Progress:** tick steps in [§6](#6-milestones) here and on the
   [TutorSpace Walkthrough](https://claude.ai/artifact/BjkWpW1EjkBRHQiawbf2pj)
   page, which shows the progress bar. Both are updated after each review.
@@ -366,13 +371,28 @@ tests pass.
 
 ### M4 — Live class
 
-- [ ] The one access check (`src/server/access`)
-- [ ] Access-check tests for every role, booking state and time
-- [ ] Private Daily.co rooms with personal tokens
-- [ ] tldraw whiteboard with keyed room id and licence key
-- [ ] One-screen class page: video and whiteboard side by side
-- [ ] Save the board to the course notes
+Plan approved 2026-12-11. One stage, built and checked locally before it went in.
+
+- [x] The one access check (`src/server/access`)
+- [x] Access-check tests for every role, booking state and time
+- [x] Private Daily.co rooms with personal tokens
+- [x] tldraw whiteboard with keyed room id and licence key
+- [x] One-screen class page: video and whiteboard side by side
+- [x] Save the board to the course notes
 - [ ] M4 gate passed and defence briefing written
+
+**Decisions (approved 2026-12-11)**
+
+| Topic | Decision |
+|---|---|
+| The check | `decideLiveAccess` (pure: facts in, decision out) in `src/server/access/rules.ts`; `liveClassAccess` reads the facts from the session and the database; `enterLiveClass` asks Daily and makes the board's room id only after a yes |
+| Time window | One definition, `src/lib/live-window.ts`: open from 15 minutes before the start to 15 minutes after the end, both edges inside. The server uses it to decide, the pages to show Join |
+| Admin | Any class, any time, as an owner; their video pass lasts at least 2 hours from now. A room's end time is only ever moved later |
+| Video | One private room per class (`ts-class-<classId>`), created on the first join and updated after; a personal token with `exp`, `is_owner` and `eject_at_token_exp`; Daily's ready-made call screen through `@daily-co/daily-js`, the token passed directly (not in the address) |
+| Whiteboard | `ts-wb-` + 32 hex of HMAC-SHA256(`WHITEBOARD_SECRET`, "whiteboard:" + classId): its own secret, not the login secret. tldraw 5.7 with `useSyncDemo` (M8 may replace it), dark theme, `licenseKey` passed explicitly |
+| Saving the board | Tutor or admin only. The browser exports a PNG and uploads it to Cloudinary (unsigned preset); `saveBoard` runs the access check again and keeps only an image address on our own cloud |
+| Materials | New `Material` table (`BOARD` now, `PDF` in M5), linked to the course (Restrict) and the class (SetNull, so a board outlives a class deleted before it started); a CHECK keeps file addresses https. `/courses/[id]/materials` for the course's tutor, admins and students with a paid booking in the course |
+| Join buttons | "Join class" on My classes, the student home and the class page; "Start class" on the tutor's course page; shown only while the room is open |
 
 **Done when:** a paid student joins; an outsider is refused for both video and
 board; the saved board appears in materials.

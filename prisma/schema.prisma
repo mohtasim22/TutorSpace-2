@@ -150,8 +150,9 @@ model Course {
   updatedAt   DateTime     @updatedAt
 
   // Restrict: deleting a tutor or course never silently deletes classes (and, later, their payments).
-  tutor   TutorProfile @relation(fields: [tutorId], references: [id], onDelete: Restrict)
-  classes ClassSlot[]
+  tutor     TutorProfile @relation(fields: [tutorId], references: [id], onDelete: Restrict)
+  classes   ClassSlot[]
+  materials Material[]
 
   @@index([tutorId])
   @@map("course")
@@ -174,7 +175,8 @@ model ClassSlot {
   course Course       @relation(fields: [courseId], references: [id], onDelete: Restrict)
   tutor  TutorProfile @relation(fields: [tutorId], references: [id], onDelete: Restrict)
 
-  bookings Booking[]
+  bookings  Booking[]
+  materials Material[] // the notes saved after it, such as the whiteboard
 
   @@index([tutorId, startsAt])
   @@index([startsAt])
@@ -258,12 +260,39 @@ model Payment {
   refundNote        String? // why it needs an admin, in plain words
   refundRequestedAt DateTime?
   refundedAt        DateTime?
-  createdAt  DateTime      @default(now())
-  updatedAt  DateTime      @updatedAt
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
 
   booking Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
 
   @@index([bookingId])
   @@index([refundStatus])
   @@map("payment")
+}
+
+// What kind of material: a saved whiteboard (M4), or a PDF the tutor uploads (M5).
+enum MaterialKind {
+  BOARD
+  PDF
+}
+
+// A course's notes and files, shared by the whole course: the tutor and every student with a
+// paid booking in it can open them.
+model Material {
+  id        String       @id @default(uuid())
+  courseId  String
+  classId   String? // the class it came from (a saved whiteboard); none for a plain upload
+  kind      MaterialKind
+  title     String
+  fileUrl   String // on our Cloudinary account (checked before saving)
+  createdAt DateTime     @default(now())
+
+  // Restrict: a course is archived, never deleted, so its notes stay.
+  course Course     @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  // SetNull: a class deleted before it started keeps its saved board in the course notes.
+  class  ClassSlot? @relation(fields: [classId], references: [id], onDelete: SetNull)
+
+  @@index([courseId, createdAt])
+  @@index([classId])
+  @@map("material")
 }
