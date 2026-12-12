@@ -89,7 +89,7 @@ export default async function TutorCoursePage({
             </Button>
           </form>
           <Button asChild size="lg" variant="secondary">
-            <Link href={`/courses/${course.id}/materials`}>Course notes</Link>
+            <Link href={`/courses/${course.id}`}>Course space</Link>
           </Button>
         </div>
       )}

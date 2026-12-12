@@ -64,6 +64,7 @@ export async function listMyBookings(now: Date) {
         },
       },
       payments: { select: { status: true, refundStatus: true, amountBdt: true } },
+      review: { select: { rating: true } },
     },
   });
   const withState = rows.map((row) => {

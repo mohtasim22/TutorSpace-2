@@ -40,10 +40,16 @@ built · 5 Data model compared with v1 · 6 Milestones · 7 How we work ·
   live site (401 without the secret, 200 from cron-job.org). The rest of its
   live gate waits for the SSLCommerz sandbox, which stopped answering on
   2026-12-11. Briefing: [M3b-refunds](briefings/M3b-refunds.md).
-- **Now:** M4 · Live class (plan approved 2026-12-11): built and checked locally
-  with a real Daily room, the tldraw board and Cloudinary; 230 tests. Next: the
-  service keys on Vercel, then the M4 gate on the live site. Briefing:
-  [M4-live-class](briefings/M4-live-class.md).
+- **Waiting:** M4 · Live class (plan approved 2026-12-11): built, checked
+  locally with a real Daily room, the tldraw board and Cloudinary, and deployed;
+  the service keys are on Vercel and work on the live site (video, board, licence).
+  Its live gate needs a paid student, so it waits for the SSLCommerz sandbox too.
+  Briefing: [M4-live-class](briefings/M4-live-class.md).
+- **Now:** M5 · Coursework (plan approved 2026-12-12): the course space (PDF
+  notes, homework, announcements), notifications and reviews; 290 tests
+  (including a real-database race test for ratings) and a local browser check
+  (26/26). Next: the M5 gate on the live site. Briefing:
+  [M5-coursework](briefings/M5-coursework.md).
 - **Progress:** tick steps in [§6](#6-milestones) here and on the
   [TutorSpace Walkthrough](https://claude.ai/artifact/BjkWpW1EjkBRHQiawbf2pj)
   page, which shows the progress bar. Both are updated after each review.
@@ -399,12 +405,27 @@ board; the saved board appears in materials.
 
 ### M5 — Coursework
 
-- [ ] Course materials with Cloudinary upload
-- [ ] Homework: set, submit and grade
-- [ ] Announcements
-- [ ] In-app notifications
-- [ ] Reviews, one per booking, with rating recalculation
+Plan approved 2026-12-12. One stage, built and checked locally before it went in.
+
+- [x] Course materials with Cloudinary upload
+- [x] Homework: set, submit and grade
+- [x] Announcements
+- [x] In-app notifications
+- [x] Reviews, one per booking, with rating recalculation
 - [ ] M5 gate passed and defence briefing written
+
+**Decisions (approved 2026-12-12)**
+
+| Topic | Decision |
+|---|---|
+| One course rule | `courseAccess` in `src/server/courses/access.ts` (it replaces M4's material check): the course's tutor, an admin, or a student with a CONFIRMED or COMPLETED booking in the course. Only the course's own approved tutor manages it (`manage`), and adds to it only while it is active (`courseManager`). M6's AI tools use the same rule |
+| Course space | One page, `/courses/[id]`: announcements, notes and files, homework. It lives in a `(shared)` route group that shows each person their own area's header; `/courses/[id]/materials` (M4) now goes there |
+| Files | The browser uploads to Cloudinary (`auto/upload`, unsigned preset). The server keeps an address only if it is on our cloud with the right ending, and a HEAD request to Cloudinary shows the real type and size (PDF, or a picture for homework; at most 10 MB). A blocked PDF (401) gets a message that names the Cloudinary setting |
+| Homework | Title, instructions, a due time in the future (typed in Dhaka time), full mark 1 to 100 (default 10). Edit: a changed due time must be in the future, and the full mark can't drop below a grade given. Delete only with no work handed in (the database refuses too) |
+| Handing in | One submission per student per homework (unique). A PDF or a picture, plus a note; replaceable until graded, then locked; after the due time it is still taken and shows "Late". The replace is an update "where not graded", so a grade that lands at the same moment wins |
+| Grading | 0 to the full mark, with feedback; can be changed. The form carries the hand-in time it showed: if the student replaced the file since, the grade is refused, so a tutor never grades work they haven't seen. A CHECK keeps points and graded time together |
+| Notifications | `Notification` table (message, a link that must be a path on this site, read time). Written in the same transaction as the news: students on new notes, homework, announcements and grades; the tutor on hand-ins and new reviews. A bell with the unread count in every header; `/notifications` |
+| Reviews | One per booking (unique), 1 to 5 stars (CHECK), comment up to 1000; for the student's own paid booking once the class has ended; editable. `VISIBLE`/`HIDDEN` (an admin hides in M7). The tutor's `ratingAvg` and `reviewCount` are worked out again from the visible reviews in the same transaction, after locking the tutor's row (`FOR UPDATE`), so two reviews at once both count. Shown on Find a tutor and the tutor's page (first name only) |
 
 **Done when:** a tutor uploads a PDF, sets and grades homework; the student sees
 everything for courses they booked.

@@ -8,7 +8,7 @@ import { saveBoardAction } from "@/app/live/[classId]/actions";
 import { VideoCall } from "@/components/live/video-call";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
-import { cloudinaryConfig } from "@/lib/cloudinary";
+import { uploadToCloudinary } from "@/lib/cloudinary";
 
 // tldraw only works in the browser, so it is never rendered on the server.
 const Board = dynamic(() => import("@/components/live/board"), {
@@ -95,27 +95,15 @@ function SaveBoardButton({ classId, editor, notesHref }: { classId: string; edit
   });
 
   async function save() {
-    const cloudinary = cloudinaryConfig();
     if (!editor) return;
-    if (!cloudinary) return setState({ kind: "error", message: "File uploads aren't set up yet." });
     const shapes = [...editor.getCurrentPageShapeIds()];
     if (shapes.length === 0) return setState({ kind: "error", message: "The board is empty." });
     setState({ kind: "saving" });
     try {
       const { blob } = await editor.toImage(shapes, { format: "png", background: true, padding: 32, scale: 1 });
-      const form = new FormData();
-      form.append("file", blob, "whiteboard.png");
-      form.append("upload_preset", cloudinary.uploadPreset);
-      form.append("folder", "tutorspace/boards");
-      const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudinary.cloudName}/image/upload`, {
-        method: "POST",
-        body: form,
-      });
-      const uploaded = (await res.json().catch(() => null)) as { secure_url?: unknown } | null;
-      if (!res.ok || typeof uploaded?.secure_url !== "string") {
-        return setState({ kind: "error", message: "The picture couldn't be uploaded. Try again." });
-      }
-      const result = await saveBoardAction(classId, uploaded.secure_url);
+      const uploaded = await uploadToCloudinary(blob, "whiteboard.png", "tutorspace/boards");
+      if (!uploaded.ok) return setState({ kind: "error", message: uploaded.message });
+      const result = await saveBoardAction(classId, uploaded.url);
       setState(result.ok ? { kind: "saved" } : { kind: "error", message: result.message });
     } catch {
       setState({ kind: "error", message: "The board couldn't be saved. Try again." });
@@ -128,7 +116,7 @@ function SaveBoardButton({ classId, editor, notesHref }: { classId: string; edit
         <span role="status" className="font-semibold text-success">
           Saved to the{" "}
           <Link href={notesHref} className="underline underline-offset-4">
-            course notes
+            course space
           </Link>
           .
         </span>

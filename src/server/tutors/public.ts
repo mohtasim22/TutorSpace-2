@@ -54,6 +54,8 @@ export async function searchTutors(filters: TutorFilters, now: Date) {
       displayName: true,
       headline: true,
       subjects: true,
+      ratingAvg: true,
+      reviewCount: true,
       _count: { select: { classes: { where: { startsAt: { gt: now }, course: { status: "ACTIVE" } } } } },
     },
   });
@@ -72,6 +74,8 @@ export async function getPublicTutor(id: string, now: Date) {
       bio: true,
       qualification: true,
       subjects: true,
+      ratingAvg: true,
+      reviewCount: true,
       courses: {
         where: { status: "ACTIVE" },
         orderBy: { title: "asc" },

@@ -1,13 +1,10 @@
 import { Suspense } from "react";
-import { AppShell, ShellLoading, type NavItem } from "@/components/shell/app-shell";
+import { AppShell, ShellLoading } from "@/components/shell/app-shell";
+import { NAV } from "@/components/shell/nav";
 import { requireRole } from "@/server/auth/session";
+import { unreadCount } from "@/server/notifications/notifications";
 
-// Every page in this group is for tutors only. Links are added here as pages are built.
-const NAV: NavItem[] = [
-  { href: "/tutor", label: "Home" },
-  { href: "/tutor/courses", label: "Courses" },
-  { href: "/tutor/profile", label: "Profile" },
-];
+// Every page in this group is for tutors only (header links: src/components/shell/nav.ts).
 export default function TutorLayout({ children }: { children: React.ReactNode }) {
   // Who is signed in is only known per request, so it is read inside Suspense.
   return (
@@ -20,7 +17,7 @@ export default function TutorLayout({ children }: { children: React.ReactNode })
 async function TutorShell({ children }: { children: React.ReactNode }) {
   const user = await requireRole("TUTOR");
   return (
-    <AppShell name={user.name} nav={NAV}>
+    <AppShell name={user.name} nav={NAV.TUTOR} unread={await unreadCount(user.id)}>
       {children}
     </AppShell>
   );

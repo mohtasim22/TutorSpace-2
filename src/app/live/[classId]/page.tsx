@@ -42,7 +42,7 @@ export default async function LiveClassPage({ params }: { params: Promise<{ clas
       video={entry.video}
       boardRoomId={entry.boardRoomId}
       leaveHref={leaveHref}
-      notesHref={`/courses/${cls.courseId}/materials`}
+      notesHref={`/courses/${cls.courseId}#notes`}
     />
   );
 }

@@ -13,6 +13,7 @@ type Item = {
   holdExpiresAt: Date;
   priceBdt: number;
   canCancel: boolean;
+  review: { rating: number } | null;
   refundIfCancelled: boolean;
   refundBdt: number | null;
   class: {
@@ -101,12 +102,29 @@ export function BookingCard({ item, now }: { item: Item; now: Date }) {
       )}
       {paid && (
         <Link
-          href={`/courses/${item.class.course.id}/materials`}
+          href={`/courses/${item.class.course.id}`}
           className="self-start text-sm font-semibold text-primary underline-offset-4 hover:underline"
         >
-          Course notes →
+          Course space: notes and homework →
         </Link>
       )}
+      {item.state === "finished" &&
+        (item.review ? (
+          <span className="text-sm text-muted-foreground">
+            You rated it <span aria-hidden>{"★".repeat(item.review.rating)}</span>
+            <span className="sr-only">{item.review.rating} out of 5</span> ·{" "}
+            <Link
+              href={`/student/bookings/${item.id}/review`}
+              className="font-semibold text-primary underline-offset-4 hover:underline"
+            >
+              Change
+            </Link>
+          </span>
+        ) : (
+          <Button asChild variant="soft" size="sm" className="mt-2 self-start">
+            <Link href={`/student/bookings/${item.id}/review`}>Rate this class</Link>
+          </Button>
+        ))}
       {item.canCancel && (
         <div className="mt-2">
           {item.state === "held" ? (

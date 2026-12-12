@@ -1,8 +1,11 @@
+import Link from "next/link";
+import { Bell } from "lucide-react";
 import { Logo } from "@/components/logo";
+import type { NavItem } from "@/components/shell/nav";
 import { NavLink } from "@/components/shell/nav-link";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 
-export type NavItem = { href: string; label: string };
+export type { NavItem } from "@/components/shell/nav";
 
 function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -10,8 +13,18 @@ function initials(name: string) {
 }
 
 // The frame around every signed-in page: header band, then the page itself.
-// The first nav item is the role's home page.
-export function AppShell({ name, nav, children }: { name: string; nav: NavItem[]; children: React.ReactNode }) {
+// The first nav item is the role's home page. The bell shows how many notifications are unread.
+export function AppShell({
+  name,
+  nav,
+  unread,
+  children,
+}: {
+  name: string;
+  nav: NavItem[];
+  unread: number;
+  children: React.ReactNode;
+}) {
   return (
     <>
       <header className="bg-band">
@@ -25,6 +38,7 @@ export function AppShell({ name, nav, children }: { name: string; nav: NavItem[]
                 </NavLink>
               ))}
             </nav>
+            <NotificationBell unread={unread} />
             <span
               title={name}
               className="ml-2 flex size-9 items-center justify-center rounded-md bg-primary text-sm font-bold text-primary-foreground"
@@ -37,6 +51,26 @@ export function AppShell({ name, nav, children }: { name: string; nav: NavItem[]
       </header>
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-9 sm:px-10">{children}</main>
     </>
+  );
+}
+
+// A link to the notifications page, with the unread count on it (none: no number).
+function NotificationBell({ unread }: { unread: number }) {
+  const label = unread === 0 ? "Notifications" : `Notifications, ${unread} unread`;
+  return (
+    <Link
+      href="/notifications"
+      aria-label={label}
+      title={label}
+      className="relative inline-flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-raised hover:text-foreground"
+    >
+      <Bell aria-hidden className="size-5" />
+      {unread > 0 && (
+        <span className="absolute top-1 right-0.5 min-w-5 rounded-md bg-primary px-1 text-center text-xs leading-5 font-bold text-primary-foreground tabular-nums">
+          {unread > 99 ? "99+" : unread}
+        </span>
+      )}
+    </Link>
   );
 }
 

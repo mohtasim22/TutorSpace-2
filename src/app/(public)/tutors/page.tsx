@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
+import { Rating } from "@/components/tutor/rating";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SUBJECTS } from "@/lib/subjects";
@@ -66,6 +67,7 @@ export default async function FindTutorPage({
               className="flex h-full flex-col gap-1 rounded-xl bg-card p-5 hover:bg-raised focus-visible:ring-3 focus-visible:ring-ring/60 focus-visible:outline-none"
             >
               <span className="font-heading text-xl font-bold">{tutor.displayName}</span>
+              <Rating avg={tutor.ratingAvg} count={tutor.reviewCount} />
               <span className="text-muted-foreground">{tutor.headline}</span>
               <span className="text-sm text-faint">{tutor.subjects.join(" · ")}</span>
               <span className="mt-2 text-sm font-semibold tabular-nums">
