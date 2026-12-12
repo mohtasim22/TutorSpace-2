@@ -174,6 +174,14 @@ export default async function CourseSpacePage({
                     {item.sizeBytes !== null && ` · ${formatSize(item.sizeBytes)}`}
                   </span>
                 </div>
+                {item.kind === "PDF" && (
+                  <Link
+                    href={`/courses/${course.id}/materials/${item.id}`}
+                    className="self-start font-semibold text-primary underline-offset-4 hover:underline"
+                  >
+                    Summary and practice quiz →
+                  </Link>
+                )}
                 {manage && (
                   <div className="flex flex-wrap gap-1">
                     <RenameMaterial materialId={item.id} title={item.title} />

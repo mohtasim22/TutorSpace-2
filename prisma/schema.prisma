@@ -42,6 +42,9 @@ model User {
   submissions   Submission[]
   notifications Notification[]
   reviews       Review[]
+  quizzes       PracticeQuiz[]
+  quizReports   QuizReport[]
+  aiUsage       AiUsage[]
 
   @@unique([email])
   @@map("user")
@@ -163,6 +166,7 @@ model Course {
   materials     Material[]
   homework      Homework[]
   announcements Announcement[]
+  quizzes       PracticeQuiz[]
 
   @@index([tutorId])
   @@map("course")
@@ -299,6 +303,12 @@ model Material {
   sizeBytes Int? // a PDF's size, checked on Cloudinary before saving (at most 10 MB)
   createdAt DateTime     @default(now())
 
+  // The AI summary of a PDF (M6), made once and shared by the whole course.
+  summary          Json? // { overview, keyPoints[], keyTerms[{ term, meaning }] }
+  summaryAt        DateTime? // when the current summary was made; empty = none yet
+  summaryStartedAt DateTime? // when someone last started making one: only one at a time, and the 5-minute wait
+  quizzes          PracticeQuiz[]
+
   // Restrict: a course is archived, never deleted, so its notes stay.
   course Course     @relation(fields: [courseId], references: [id], onDelete: Restrict)
   // SetNull: a class deleted before it started keeps its saved board in the course notes.
@@ -410,4 +420,76 @@ model Review {
   @@index([tutorId, status, createdAt])
   @@index([studentId])
   @@map("review")
+}
+
+// ---------- AI study tools (M6) ----------
+
+// PRIVATE: a student's own practice quiz, seen only by them. COURSE: the tutor's quiz for the
+// whole course: a draft until the tutor has read it and published it.
+enum QuizKind {
+  PRIVATE
+  COURSE
+}
+
+// A practice quiz Claude wrote from one PDF: up to 8 questions, each with 4 options, the right
+// one and an explanation. Never graded.
+model PracticeQuiz {
+  id          String    @id @default(uuid())
+  courseId    String
+  materialId  String
+  createdById String
+  kind        QuizKind
+  title       String
+  questions   Json // [{ question, options[4], answer (0-3), explanation }], 1 to 8 (a CHECK too)
+  publishedAt DateTime? // COURSE only: when the tutor shared it with the students
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  course    Course       @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  // Cascade: a quiz goes with the PDF it was made from.
+  material  Material     @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  createdBy User         @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  reports   QuizReport[]
+
+  @@index([materialId, kind, createdAt])
+  @@index([createdById, createdAt])
+  @@map("practiceQuiz")
+}
+
+// "Report a problem" with one question. The question is copied in, so the tutor can read it
+// even when the quiz is a student's private one.
+model QuizReport {
+  id             String   @id @default(uuid())
+  quizId         String
+  questionNumber Int // 1 to 8
+  question       String
+  note           String?
+  userId         String
+  createdAt      DateTime @default(now())
+
+  quiz PracticeQuiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // One report per person per question.
+  @@unique([quizId, questionNumber, userId])
+  @@map("quizReport")
+}
+
+enum AiKind {
+  QUIZ
+  SUMMARY
+}
+
+// One row per request to Claude, written BEFORE the request. The hourly quiz limit counts these
+// (serverless functions share no memory, so the count lives in the database).
+model AiUsage {
+  id        String   @id @default(uuid())
+  userId    String
+  kind      AiKind
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, kind, createdAt])
+  @@map("aiUsage")
 }

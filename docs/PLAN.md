@@ -45,11 +45,17 @@ built · 5 Data model compared with v1 · 6 Milestones · 7 How we work ·
   the service keys are on Vercel and work on the live site (video, board, licence).
   Its live gate needs a paid student, so it waits for the SSLCommerz sandbox too.
   Briefing: [M4-live-class](briefings/M4-live-class.md).
-- **Now:** M5 · Coursework (plan approved 2026-12-12): the course space (PDF
+- **Waiting:** M5 · Coursework (plan approved 2026-12-12): the course space (PDF
   notes, homework, announcements), notifications and reviews; 290 tests
-  (including a real-database race test for ratings) and a local browser check
-  (26/26). Next: the M5 gate on the live site. Briefing:
-  [M5-coursework](briefings/M5-coursework.md).
+  (including a real-database race test for ratings), a local browser check
+  (26/26), deployed. Its live gate needs a paid student, so it waits for the
+  SSLCommerz sandbox. Briefing: [M5-coursework](briefings/M5-coursework.md).
+- **Now:** M6 · AI study tools (plan approved 2026-12-12): a summary and
+  practice quizzes from a PDF with Claude Sonnet 5.5, a tutor-checked class quiz,
+  "Report a problem", and the hourly limit; 349 tests (341 unit, 8 on a real
+  database, two of them new race tests), 30 of 30 planted mistakes caught and a
+  local browser check (27/27). Next: the Anthropic API key, then the M6 gate.
+  Briefing: [M6-ai-study-tools](briefings/M6-ai-study-tools.md).
 - **Progress:** tick steps in [§6](#6-milestones) here and on the
   [TutorSpace Walkthrough](https://claude.ai/artifact/BjkWpW1EjkBRHQiawbf2pj)
   page, which shows the progress bar. Both are updated after each review.
@@ -432,14 +438,31 @@ everything for courses they booked.
 
 ### M6 — AI study tools
 
-- [ ] Server downloads and reads the PDF (max 10 MB)
-- [ ] Summary stored once per material (tutor regenerates, 5-minute cooldown)
-- [ ] Practice quiz with structured output (Zod)
-- [ ] Rate limit: 10 quizzes per user per hour, counted in the database
-- [ ] Interactive quiz player
-- [ ] Tutor publishes a reviewed quiz to the course
-- [ ] "Report a problem" notifies the tutor
+Plan approved 2026-12-12. One stage, built and checked locally before it went in.
+
+- [x] Server downloads and reads the PDF (max 10 MB)
+- [x] Summary stored once per material (tutor regenerates, 5-minute cooldown)
+- [x] Practice quiz with structured output (Zod)
+- [x] Rate limit: 10 quizzes per user per hour, counted in the database
+- [x] Interactive quiz player
+- [x] Tutor publishes a reviewed quiz to the course
+- [x] "Report a problem" notifies the tutor
 - [ ] M6 gate passed and defence briefing written
+
+**Decisions (approved 2026-12-12)**
+
+| Topic | Decision |
+|---|---|
+| Model | Claude Sonnet 5.5 (`claude-sonnet-5-5`): half the price of Opus 5.5, strong enough for summaries and quizzes. One constant, `AI_MODEL` in `src/server/ai/client.ts`. Effort `medium`; the refusal fallback (`fallbacks: "default"`) is on |
+| Access | The M5 course rule (`courseAccess`): the course's tutor or a paid student may ask Claude; an admin may look but not spend the AI budget. A missing material or a whiteboard picture gets the same refusal as someone else's course |
+| Order of checks | access → AI set up (`ANTHROPIC_API_KEY`) → limit (quizzes) or the "one at a time" claim (summary) → download the PDF → Claude |
+| The PDF | Downloaded by the server from the saved address, checked again: on our Cloudinary account, no redirects, `application/pdf`, at most 10 MB by header and by bytes, starts with `%PDF-`. Sent as a base64 document with `cache_control`, so a second request on the same PDF costs less |
+| Structured output | `messages.parse` with a Zod schema (`betaZodOutputFormat`). The schema Claude fills is simple; our own check then keeps only questions with exactly 4 different options, an answer 0–3 and an explanation, at most 8. A refusal or a cut-off answer becomes a clear message, never half an answer |
+| Summary | Overview, 4–8 key points, up to 10 key terms, stored on the material (`summary`, `summaryAt`). Made the first time someone asks; a claim (`summaryStartedAt`, one conditional UPDATE) lets only one request make it; a failure frees it at once, a stuck one after 3 minutes. The tutor's "Make it again": 5 minutes after the last start. CHECKs: summary and its time together; PDFs only |
+| Quiz | `PracticeQuiz`: `PRIVATE` (a student's own, "AI-generated, not reviewed by your tutor") or `COURSE` (the tutor's draft, edited, then shared: "Reviewed by your tutor"). Sharing notifies the paid students in the same transaction, once. CHECKs: 1–8 questions; only a `COURSE` quiz has a shared time. Played in the browser, never graded or saved |
+| Limit | `AiUsage` rows (user, kind, time). Before a quiz, one transaction locks the user's row (`FOR UPDATE`), counts the last hour and writes the new row: 12 clicks at once give exactly 10 |
+| Report a problem | `QuizReport` with a copy of the question, its options and the given answer (a student's quiz is private), one per student per question (unique), and a notification to the tutor in the same transaction. The tutor sees them on the PDF's page |
+| Time limit | The PDF's page may run 300 seconds (`maxDuration`); the Claude client has one retry and a two-minute timeout |
 
 **Done when:** a student generates a quiz and reads a summary from a PDF; an
 outsider is refused before anything else is checked.
