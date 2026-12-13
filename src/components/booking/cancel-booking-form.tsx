@@ -9,7 +9,8 @@ import { formatBdt } from "@/lib/money";
 type Props =
   | { who: "student"; bookingId: string; paid: false }
   | { who: "student"; bookingId: string; paid: true; refund: boolean; amountBdt: number }
-  | { who: "tutor"; bookingId: string; studentName: string; amountBdt: number };
+  | { who: "tutor"; bookingId: string; studentName: string; amountBdt: number }
+  | { who: "admin"; bookingId: string; studentName: string; amountBdt: number; paid: boolean };
 
 // Cancel a booking in two steps: the button opens the terms (refund or not, worked out on the
 // server), and only "Yes, cancel" sends it. The server checks the terms again when it runs, and
@@ -44,7 +45,7 @@ export function CancelBookingForm(props: Props) {
           {pending ? "Cancelling…" : "Yes, cancel"}
         </Button>
         <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => setOpen(false)}>
-          {props.who === "tutor" ? "Keep it" : "Keep my seat"}
+          {props.who === "student" ? "Keep my seat" : "Keep it"}
         </Button>
       </div>
     </form>
@@ -54,6 +55,11 @@ export function CancelBookingForm(props: Props) {
 function terms(props: Props): string {
   if (props.who === "tutor") {
     return `${props.studentName} gets ${formatBdt(props.amountBdt)} back in full and an email. The seat opens for others.`;
+  }
+  if (props.who === "admin") {
+    return props.paid
+      ? `${props.studentName} gets ${formatBdt(props.amountBdt)} back in full and an email. The seat opens for others.`
+      : `${props.studentName} hasn't paid, so the seat is simply given back.`;
   }
   if (!props.paid) return "This gives the seat back. You haven't paid, so there is nothing to refund.";
   return props.refund

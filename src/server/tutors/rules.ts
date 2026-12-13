@@ -3,6 +3,10 @@ import { z } from "zod";
 import { SUBJECTS } from "@/lib/subjects";
 import type { TutorStatus } from "@/generated/prisma/enums";
 
+// A tutor the public can see and book: approved by an admin, with an account that isn't
+// suspended (M7). Used by Find a tutor, the tutor's page, the class page and booking.
+export const LISTED_TUTOR = { status: "APPROVED", user: { status: "ACTIVE" } } as const;
+
 // What a tutor may write on their own profile. Anything not named here
 // (status, review note, user id) can never be set from the form.
 export const tutorProfileSchema = z.object({

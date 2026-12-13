@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Bell } from "lucide-react";
 import { Logo } from "@/components/logo";
 import type { NavItem } from "@/components/shell/nav";
+import { MobileMenu } from "@/components/shell/mobile-menu";
 import { NavLink } from "@/components/shell/nav-link";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 
@@ -30,7 +31,14 @@ export function AppShell({
       <header className="bg-band">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-10">
           <Logo href={nav[0].href} />
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Phones (under 768px): the bell and a Menu button; the links open below, full width. */}
+          <div className="ml-auto flex items-center md:hidden">
+            <NotificationBell unread={unread} />
+          </div>
+          <div className="contents md:hidden">
+            <MobileMenu nav={nav} name={name} />
+          </div>
+          <div className="hidden flex-wrap items-center gap-2 md:flex">
             <nav aria-label="Main" className="flex flex-wrap items-center gap-1">
               {nav.map((item, i) => (
                 <NavLink key={item.href} href={item.href} exact={i === 0}>

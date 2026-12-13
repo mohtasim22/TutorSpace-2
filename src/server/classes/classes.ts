@@ -135,11 +135,14 @@ export async function updateClass(classId: string, input: unknown, now = new Dat
     await lockClass(tx, classId);
     const taken = await seatsTaken(tx, classId, now);
     if (parsed.data.capacity < taken) return belowSeatsTaken(taken);
+    // A class moved to another time gets its "starts in 30 minutes" reminder again.
+    const before = await tx.classSlot.findUnique({ where: { id: classId }, select: { startsAt: true } });
+    const moved = before?.startsAt.getTime() !== parsed.data.startsAt.getTime();
     // The lock is also part of the update itself: it only matches the tutor's class while it
     // has not started, so nothing can change it after the start, even a request mid-way.
     const { count } = await tx.classSlot.updateMany({
       where: { id: classId, tutorId, startsAt: { gt: now } },
-      data: toRow(parsed.data),
+      data: { ...toRow(parsed.data), ...(moved ? { reminderSentAt: null } : {}) },
     });
     return count === 1 ? found : LOCKED;
   });

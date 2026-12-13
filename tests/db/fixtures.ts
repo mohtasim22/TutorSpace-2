@@ -66,6 +66,8 @@ export async function makeClass(db: PrismaClient, seats: number, students: numbe
     await db.payment.deleteMany({ where: { booking: { classId } } });
     await db.booking.deleteMany({ where: { classId } });
     await db.classSlot.deleteMany({ where: { id: classId } });
+    await db.submission.deleteMany({ where: { homework: { courseId: course.id } } });
+    await db.homework.deleteMany({ where: { courseId: course.id } });
     await db.material.deleteMany({ where: { courseId: course.id } }); // its quizzes go with it
     await db.course.deleteMany({ where: { id: course.id } });
     await db.tutorProfile.deleteMany({ where: { id: tutor.id } });

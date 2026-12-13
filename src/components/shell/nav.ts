@@ -18,6 +18,9 @@ export const NAV: Record<Role, NavItem[]> = {
   ADMIN: [
     { href: "/admin", label: "Home" },
     { href: "/admin/tutors", label: "Tutors" },
+    { href: "/admin/users", label: "Users" },
+    { href: "/admin/courses", label: "Courses" },
+    { href: "/admin/reviews", label: "Reviews" },
     { href: "/admin/payments", label: "Payments" },
   ],
 };

@@ -5,7 +5,7 @@ const db = vi.hoisted(() => {
   const db = {
     tutorProfile: { findUnique: vi.fn() },
     course: { findFirst: vi.fn() },
-    classSlot: { create: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), updateMany: vi.fn(), delete: vi.fn() },
+    classSlot: { create: vi.fn(), findFirst: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), updateMany: vi.fn(), delete: vi.fn() },
     booking: { count: vi.fn(), deleteMany: vi.fn() },
     payment: { count: vi.fn() },
     $queryRaw: vi.fn(),
@@ -40,6 +40,7 @@ beforeEach(() => {
   db.classSlot.create.mockResolvedValue({ id: "class1" });
   // An existing class that starts on Sun 13 Dec, so it has not started yet.
   db.classSlot.findFirst.mockResolvedValue({ courseId: "course1", startsAt: new Date("2026-12-13T12:00:00Z") });
+  db.classSlot.findUnique.mockResolvedValue({ startsAt: new Date("2026-12-13T12:00:00Z") });
   db.classSlot.updateMany.mockResolvedValue({ count: 1 });
   db.classSlot.delete.mockResolvedValue({ id: "class1" });
   db.booking.count.mockResolvedValue(0);
@@ -128,6 +129,14 @@ describe("updateClass", () => {
       tutorId: "tutor1",
       startsAt: { gt: now },
     });
+  });
+
+  it("a class moved to another time gets its 30-minute reminder again; same time, no change", async () => {
+    await updateClass("class1", valid, now);
+    expect(db.classSlot.updateMany.mock.calls[0][0].data).not.toHaveProperty("reminderSentAt");
+    db.classSlot.findUnique.mockResolvedValue({ startsAt: new Date("2026-12-13T11:00:00Z") });
+    await updateClass("class1", valid, now);
+    expect(db.classSlot.updateMany.mock.calls[1][0].data).toMatchObject({ reminderSentAt: null });
   });
 
   it("refuses to change a class that has started", async () => {

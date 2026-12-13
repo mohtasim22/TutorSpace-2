@@ -2,6 +2,7 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { SUBJECTS, type Subject } from "@/lib/subjects";
+import { LISTED_TUTOR } from "@/server/tutors/rules";
 
 // Public pages: anyone may read them, signed in or not. So they show only approved
 // tutors, only active courses, only classes that haven't started, and only public
@@ -39,7 +40,7 @@ export function tutorSearchWhere(filters: TutorFilters): Prisma.TutorProfileWher
       ],
     });
   }
-  return conditions.length > 0 ? { status: "APPROVED", AND: conditions } : { status: "APPROVED" };
+  return conditions.length > 0 ? { ...LISTED_TUTOR, AND: conditions } : { ...LISTED_TUTOR };
 }
 
 export const SEARCH_LIMIT = 50;
@@ -66,7 +67,7 @@ export async function searchTutors(filters: TutorFilters, now: Date) {
 // in them that haven't started yet. Anything else gives "not found".
 export async function getPublicTutor(id: string, now: Date) {
   return db.tutorProfile.findFirst({
-    where: { id, status: "APPROVED" },
+    where: { id, ...LISTED_TUTOR },
     select: {
       id: true,
       displayName: true,

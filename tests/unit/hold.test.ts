@@ -43,7 +43,7 @@ describe("holdSeat", () => {
     expect(tx.classSlot.findFirst.mock.calls[0][0].where).toEqual({
       id: "class1",
       course: { status: "ACTIVE" },
-      tutor: { status: "APPROVED" },
+      tutor: { status: "APPROVED", user: { status: "ACTIVE" } },
     });
     expect(tx.booking.create).not.toHaveBeenCalled();
   });

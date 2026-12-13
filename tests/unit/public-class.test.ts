@@ -22,7 +22,7 @@ describe("getPublicClass", () => {
       id: "class1",
       startsAt: { gt: now },
       course: { status: "ACTIVE" },
-      tutor: { status: "APPROVED" },
+      tutor: { status: "APPROVED", user: { status: "ACTIVE" } },
     });
     expect(query.select.tutor).toEqual({ select: { id: true, displayName: true } });
   });

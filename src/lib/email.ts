@@ -132,3 +132,30 @@ export function refundStartedEmail(name: string, why: string, amount: string, ur
     ${emailButton("Open My classes", url)}`),
     };
 }
+
+export function classReminderEmail(name: string, title: string, when: string, url: string) {
+    return {
+        subject: `Starts at ${when}: ${title}`,
+        text: [`Hi ${name},`, "", `Your class "${title}" starts at ${when} (Bangladesh time).`, "Join it from here:", url].join("\n"),
+        html: emailFrame(`
+    <p style="margin:0 0 12px">Hi ${escapeHtml(name)},</p>
+    <p style="margin:0 0 20px;color:#b9c7be">Your class <b style="color:#f3f1e7">${escapeHtml(title)}</b> starts at ${escapeHtml(when)} (Bangladesh time). You can join from 15 minutes before.</p>
+    ${emailButton("Open the class", url)}`),
+    };
+}
+
+export function homeworkReminderEmail(name: string, title: string, course: string, due: string, url: string) {
+    return {
+        subject: `Due ${due}: ${title}`,
+        text: [
+            `Hi ${name},`,
+            "",
+            `The homework "${title}" in ${course} is due ${due} (Bangladesh time), and you haven't handed it in yet.`,
+            url,
+        ].join("\n"),
+        html: emailFrame(`
+    <p style="margin:0 0 12px">Hi ${escapeHtml(name)},</p>
+    <p style="margin:0 0 20px;color:#b9c7be">The homework <b style="color:#f3f1e7">${escapeHtml(title)}</b> in ${escapeHtml(course)} is due ${escapeHtml(due)} (Bangladesh time), and you haven't handed it in yet.</p>
+    ${emailButton("Open the homework", url)}`),
+    };
+}

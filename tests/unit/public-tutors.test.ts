@@ -29,7 +29,7 @@ describe("parseTutorFilters", () => {
 
 describe("tutorSearchWhere", () => {
   it("only ever shows approved tutors", () => {
-    expect(tutorSearchWhere({ q: "", subject: null })).toEqual({ status: "APPROVED" });
+    expect(tutorSearchWhere({ q: "", subject: null })).toEqual({ status: "APPROVED", user: { status: "ACTIVE" } });
   });
 
   it("matches a subject on the profile or on an active course, and words in the name, headline or a course title", () => {
@@ -69,7 +69,7 @@ describe("getPublicTutor", () => {
   it("finds approved tutors only, with active courses and classes that haven't started", async () => {
     await expect(getPublicTutor("t1", now)).resolves.toBeNull();
     const query = db.tutorProfile.findFirst.mock.calls[0][0];
-    expect(query.where).toEqual({ id: "t1", status: "APPROVED" });
+    expect(query.where).toEqual({ id: "t1", status: "APPROVED", user: { status: "ACTIVE" } });
     expect(query.select.courses.where).toEqual({ status: "ACTIVE" });
     expect(query.select.courses.select.classes.where).toEqual({ startsAt: { gt: now } });
     expect(Object.keys(query.select)).not.toContain("userId");

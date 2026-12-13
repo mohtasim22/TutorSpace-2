@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   checkRefund,
   createSession,
+  isGatewayAddress,
   paymentConfig,
   startRefund,
   validatePayment,
@@ -219,5 +220,26 @@ describe("checkRefund", () => {
     await expect(checkRefund(config, "ref1")).resolves.toMatchObject({ kind: "stopped" });
     fetchMock.mockResolvedValue(answer({ APIConnect: "FAILED" }));
     await expect(checkRefund(config, "ref1")).resolves.toMatchObject({ kind: "unclear" });
+  });
+});
+
+describe("isGatewayAddress", () => {
+  const live = "https://sandbox.sslcommerz.com";
+  it("accepts only SSLCommerz over https when the gateway is SSLCommerz", () => {
+    expect(isGatewayAddress("https://sandbox.sslcommerz.com/EasyCheckOut/x", live)).toBe(true);
+    expect(isGatewayAddress("https://securepay.sslcommerz.com/x", live)).toBe(true);
+    expect(isGatewayAddress("http://sandbox.sslcommerz.com/x", live)).toBe(false);
+    expect(isGatewayAddress("http://localhost:4010/pay/x", live)).toBe(false);
+    expect(isGatewayAddress("not a url", live)).toBe(false);
+  });
+
+  it("lets the browser tests' stand-in gateway use its own page, and nothing else", () => {
+    const fake = "http://localhost:4010";
+    expect(isGatewayAddress("http://localhost:4010/pay/x", fake)).toBe(true);
+    expect(isGatewayAddress("http://localhost:4011/pay/x", fake)).toBe(false);
+    expect(isGatewayAddress("https://evil.example/pay", fake)).toBe(false);
+    expect(isGatewayAddress("http://127.0.0.1:4010/pay/x", "http://127.0.0.1:4010")).toBe(true);
+    // A gateway that merely calls itself "localhost" in a sub-domain is not local.
+    expect(isGatewayAddress("https://localhost.evil.example/x", "https://localhost.evil.example")).toBe(false);
   });
 });

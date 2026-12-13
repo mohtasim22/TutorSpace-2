@@ -2,6 +2,7 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { lockClass, seatsTaken } from "@/server/booking/seats";
 import { hasStarted } from "@/server/classes/rules";
+import { LISTED_TUTOR } from "@/server/tutors/rules";
 
 // How long a seat is kept while the student pays.
 export const HOLD_MINUTES = 15;
@@ -23,7 +24,7 @@ export async function holdSeat(
 
   // Only a class the public can see: approved tutor, active course.
   const found = await tx.classSlot.findFirst({
-    where: { id: classId, course: { status: "ACTIVE" }, tutor: { status: "APPROVED" } },
+    where: { id: classId, course: { status: "ACTIVE" }, tutor: LISTED_TUTOR },
     select: { startsAt: true, capacity: true, priceBdt: true },
   });
   if (!found) return { ok: false, reason: "NOT_FOUND" };

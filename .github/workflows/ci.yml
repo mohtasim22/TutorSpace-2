@@ -15,7 +15,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       # The Neon "test" branch: never main (live) or dev (laptop).
       DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
@@ -45,3 +45,9 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+      # Browser tests: the built app on the test branch, paying through a fake SSLCommerz
+      # (tests/e2e/fake-sslcommerz.mjs). No real gateway, emails or Claude calls.
+      - name: Browser for the e2e tests
+        run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e

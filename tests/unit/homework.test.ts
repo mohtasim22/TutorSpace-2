@@ -87,6 +87,13 @@ describe("updateHomework", () => {
     });
   });
 
+  it("a new due time gets its 24-hour reminder again; the same due time keeps it", async () => {
+    await updateHomework("hw1", input, now);
+    expect(db.homework.update.mock.calls[0][0].data).not.toHaveProperty("reminderSentAt");
+    await updateHomework("hw1", { ...input, dueAt: "2026-12-15T18:00" }, now);
+    expect(db.homework.update.mock.calls[1][0].data).toMatchObject({ reminderSentAt: null });
+  });
+
   it("a changed due time must be in the future", async () => {
     await expect(updateHomework("hw1", { ...input, dueAt: "2026-12-11T18:00" }, now)).resolves.toMatchObject({
       ok: false,

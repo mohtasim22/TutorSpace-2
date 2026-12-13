@@ -30,7 +30,7 @@ export async function payAction(_prev: PayFormState, form: FormData): Promise<Pa
 
 export type CancelFormState = CancelResult | null;
 
-// One Cancel action for students and tutors (and later admins): cancelBooking reads the role
+// One Cancel action for students, tutors and admins: cancelBooking reads the role
 // from the session and applies the refund rule itself. The form only says which booking, and
 // for a student, the refund terms they were shown. Afterwards the student goes to My classes
 // and the tutor back to the class, where the result is shown.
@@ -43,6 +43,8 @@ export async function cancelBookingAction(_prev: CancelFormState, form: FormData
   redirect(
     result.by === "TUTOR"
       ? `/tutor/classes/${result.classId}/edit?cancelled=${result.refund}`
-      : `/student/bookings?cancelled=${result.refund}`,
+      : result.by === "ADMIN"
+        ? `/admin/classes/${result.classId}?cancelled=${result.refund}`
+        : `/student/bookings?cancelled=${result.refund}`,
   );
 }

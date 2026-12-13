@@ -174,17 +174,19 @@ model Course {
 
 // One record per class: its bookings, payments, video room, whiteboard and notes all link here.
 model ClassSlot {
-  id          String   @id @default(uuid())
-  courseId    String
-  tutorId     String
-  title       String
-  description String?
-  startsAt    DateTime // UTC
-  endsAt      DateTime // UTC
-  capacity    Int // the room limit: 1 = a one-to-one class
-  priceBdt    Int // per seat, whole taka
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id             String    @id @default(uuid())
+  courseId       String
+  tutorId        String
+  title          String
+  description    String?
+  startsAt       DateTime // UTC
+  endsAt         DateTime // UTC
+  capacity       Int // the room limit: 1 = a one-to-one class
+  priceBdt       Int // per seat, whole taka
+  // When the "starts in 30 minutes" reminder was claimed (M7): set once, by one cron run only.
+  reminderSentAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   course Course       @relation(fields: [courseId], references: [id], onDelete: Restrict)
   tutor  TutorProfile @relation(fields: [tutorId], references: [id], onDelete: Restrict)
@@ -323,19 +325,22 @@ model Material {
 
 // A task the tutor sets for everyone in a course. Students hand in one file each.
 model Homework {
-  id           String   @id @default(uuid())
-  courseId     String
-  title        String
-  instructions String
-  dueAt        DateTime // UTC; work handed in after it is marked "Late" (still accepted)
-  maxPoints    Int      @default(10) // 1 to 100 (a CHECK in the database too)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id             String    @id @default(uuid())
+  courseId       String
+  title          String
+  instructions   String
+  dueAt          DateTime // UTC; work handed in after it is marked "Late" (still accepted)
+  maxPoints      Int       @default(10) // 1 to 100 (a CHECK in the database too)
+  // When the "due in 24 hours" reminder was claimed (M7): set once, by one cron run only.
+  reminderSentAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   course      Course       @relation(fields: [courseId], references: [id], onDelete: Restrict)
   submissions Submission[]
 
   @@index([courseId, dueAt])
+  @@index([dueAt])
   @@map("homework")
 }
 

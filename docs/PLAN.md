@@ -50,12 +50,18 @@ built · 5 Data model compared with v1 · 6 Milestones · 7 How we work ·
   (including a real-database race test for ratings), a local browser check
   (26/26), deployed. Its live gate needs a paid student, so it waits for the
   SSLCommerz sandbox. Briefing: [M5-coursework](briefings/M5-coursework.md).
-- **Now:** M6 · AI study tools (plan approved 2026-12-12): a summary and
+- **Waiting:** M6 · AI study tools (plan approved 2026-12-12): a summary and
   practice quizzes from a PDF with Claude Sonnet 5.5, a tutor-checked class quiz,
-  "Report a problem", and the hourly limit; 349 tests (341 unit, 8 on a real
-  database, two of them new race tests), 30 of 30 planted mistakes caught and a
-  local browser check (27/27). Next: the Anthropic API key, then the M6 gate.
+  "Report a problem", and the hourly limit; 349 tests, 30 of 30 planted mistakes
+  caught, a local browser check (27/27), deployed. It needs only the Anthropic
+  API key (the pages say so until then), then the M6 gate.
   Briefing: [M6-ai-study-tools](briefings/M6-ai-study-tools.md).
+- **Now:** M7 · Reminders, admin, phone (plan approved 2026-12-13): class and
+  homework reminders from the cron (each claimed once), bookings completed and
+  old holds tidied; admin pages for users (suspend), courses (archive), a class's
+  bookings (cancel with refund), reviews (hide) and a Services panel; a Menu
+  button for phones; a Playwright browser test with a fake SSLCommerz in CI.
+  Briefing: [M7-reminders-admin-phone](briefings/M7-reminders-admin-phone.md).
 - **Progress:** tick steps in [§6](#6-milestones) here and on the
   [TutorSpace Walkthrough](https://claude.ai/artifact/BjkWpW1EjkBRHQiawbf2pj)
   page, which shows the progress bar. Both are updated after each review.
@@ -469,12 +475,29 @@ outsider is refused before anything else is checked.
 
 ### M7 — Reminders, admin, phone
 
-- [ ] Reminders route protected by a secret bearer token (called by cron-job.org)
-- [ ] Reminder emails: class in 30 minutes, homework due in 24 hours
-- [ ] Remaining admin pages: reviews, users, courses
-- [ ] Phone layouts for every page (390px)
-- [ ] Playwright end-to-end test in CI (SSLCommerz step stubbed)
+Plan approved 2026-12-13. One stage, built and checked locally before it went in.
+
+- [x] Reminders route protected by a secret bearer token (called by cron-job.org)
+- [x] Reminder emails: class in 30 minutes, homework due in 24 hours
+- [x] Remaining admin pages: reviews, users, courses
+- [x] Phone layouts for every page (390px)
+- [x] Playwright end-to-end test in CI (SSLCommerz step stubbed)
 - [ ] M7 gate passed and defence briefing written
+
+**Decisions (approved 2026-12-13)**
+
+| Topic | Decision |
+|---|---|
+| Reminders | Class: paid, active students and the tutor, when it starts within 30 minutes (none if nobody paid). Homework: paid, active students in the course who haven't handed in, when due within 24 hours. Bell + email |
+| Once only | `reminderSentAt` on `classSlot` and `homework`, claimed by one conditional update before anyone is told, notifications in the same transaction. Moving a class or a deadline clears it |
+| Emails | Sent after the cron's answer (`after()`), five at a time, at most 50 per run (the rest stay unclaimed for the next run); a failure is logged, never resent |
+| Bookings | `CONFIRMED → COMPLETED` 15 minutes after the class ends; `HELD → EXPIRED` once the hold is over (seat counting already ignored old holds) |
+| Suspend | Admin only; not yourself, not another admin. Status and deleting every session in one transaction. `LISTED_TUTOR` (approved and active) hides a suspended tutor from search, tutor and class pages and the seat hold. Paid bookings are listed for the admin to cancel, not cancelled automatically |
+| Admin cancel | From the class's page, before the start, through `cancelBooking` (always a full refund) |
+| Reviews | Hide / show; the rating is worked out again under the tutor-row lock (as in M5) |
+| Services | Yes / no for each outside service's settings, never a value |
+| Phones | Header links behind a Menu button below `md`; the e2e test checks every page at 390 px |
+| E2E test | Playwright on the built app and the Neon test branch, with a fake SSLCommerz on localhost:4010. The gateway rule allows a localhost page only when the configured gateway is that same localhost address |
 
 **Done when:** every page works at 390px; the end-to-end test passes in CI.
 

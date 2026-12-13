@@ -89,16 +89,25 @@ export async function createSession(config: PaymentConfig, input: SessionInput):
     return { ok: false, reason: answer.data.failedreason || `The payment gateway said ${answer.data.status}.` };
   }
   // Students are only ever sent to SSLCommerz itself.
-  if (!isGatewayAddress(answer.data.GatewayPageURL)) {
+  if (!isGatewayAddress(answer.data.GatewayPageURL, config.baseUrl)) {
     return { ok: false, reason: "The payment gateway sent an unexpected address." };
   }
   return { ok: true, gatewayUrl: answer.data.GatewayPageURL };
 }
 
-function isGatewayAddress(value: string): boolean {
+// The payment page must be on SSLCommerz, over https. The one other case is the stand-in
+// gateway the browser tests run on this computer (tests/e2e/fake-sslcommerz.mjs): only when the
+// configured gateway itself is on localhost may its own page be used. A live server is never
+// configured with a localhost gateway, so there the rule is exactly "SSLCommerz, https".
+export function isGatewayAddress(value: string, baseUrl: string): boolean {
   try {
     const url = new URL(value);
-    return url.protocol === "https:" && (url.hostname === "sslcommerz.com" || url.hostname.endsWith(".sslcommerz.com"));
+    if (url.protocol === "https:" && (url.hostname === "sslcommerz.com" || url.hostname.endsWith(".sslcommerz.com"))) {
+      return true;
+    }
+    const base = new URL(baseUrl);
+    const local = base.hostname === "localhost" || base.hostname === "127.0.0.1";
+    return local && url.origin === base.origin;
   } catch {
     return false;
   }

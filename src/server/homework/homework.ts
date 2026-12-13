@@ -85,7 +85,13 @@ export async function updateHomework(homeworkId: string, input: unknown, now = n
   if (top !== null && maxPoints < top) {
     return fail(FIX, { maxPoints: [`A student already has ${top} points, so the full mark can't be lower.`] });
   }
-  await db.homework.update({ where: { id: homeworkId }, data: parsed.data, select: { id: true } });
+  // A new due time gets its "due in 24 hours" reminder again.
+  const moved = dueAt.getTime() !== homework.dueAt.getTime();
+  await db.homework.update({
+    where: { id: homeworkId },
+    data: { ...parsed.data, ...(moved ? { reminderSentAt: null } : {}) },
+    select: { id: true },
+  });
   return { ok: true, id: homeworkId, courseId: homework.courseId };
 }
 
