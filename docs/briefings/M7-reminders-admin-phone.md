@@ -166,9 +166,28 @@ changes; a class or homework with no reminder time simply hasn't been reminded.
 - **The migration** ran in a throwaway PostgreSQL (PGlite): both columns empty
   and optional, the index there, and a second claim of the same class changes
   0 rows.
-- `typecheck`, `lint` and `build` are clean.
+- **The browser test** passed on this computer (3 of 3) and in GitHub Actions on
+  the push: the whole booking, payment, cancel and refund path, and all 30 pages
+  at 390 px for a visitor, a student, a tutor and an admin.
+- `typecheck`, `lint` and `build` are clean; all 381 tests pass (372 unit + 9 on
+  a real database).
 
-## 7. Known limits
+## 7. The M7 gate (passed 2026-12-13)
+
+- **CI:** the push ran every check plus the browser test with the fake
+  SSLCommerz: green.
+- **Live site, phone screen:** the admin signed in on a 390 px browser window
+  and a script opened every admin page *without changing anything*: home, the
+  Menu (all six links, closes after a tap), users and one user, tutors, courses,
+  one course and one of its classes, reviews, payments. Every page opened and
+  fitted the screen: **23 of 23 checks**. The Services panel showed every service
+  set up except Claude, which waits only for `ANTHROPIC_API_KEY`, as expected.
+- **One small change after it:** on a phone the three account counts on the admin
+  home were stacked as tall boxes; they now sit side by side, so the Services
+  panel is higher up. The browser test checked the page still fits 390 px.
+- **Live cron:** `/api/cron/reminders` refuses a call without the secret (401).
+
+## 8. Known limits
 
 - **Reminders are as punctual as the cron:** with a call every 5 minutes, a "30
   minutes before" reminder arrives 25 to 30 minutes before.
@@ -181,7 +200,7 @@ changes; a class or homework with no reminder time simply hasn't been reminded.
   payment; the real SSLCommerz is checked by the live gates (M3a passed; M3b–M6
   wait for the sandbox).
 
-## 8. Likely questions
+## 9. Likely questions
 
 **What if cron-job.org calls twice at once?**
 Each reminder is claimed by one conditional update; the database lets only one run

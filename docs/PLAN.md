@@ -56,11 +56,13 @@ built · 5 Data model compared with v1 · 6 Milestones · 7 How we work ·
   caught, a local browser check (27/27), deployed. It needs only the Anthropic
   API key (the pages say so until then), then the M6 gate.
   Briefing: [M6-ai-study-tools](briefings/M6-ai-study-tools.md).
-- **Now:** M7 · Reminders, admin, phone (plan approved 2026-12-13): class and
+- **Done:** M7 · Reminders, admin, phone (gate passed 2026-12-13): class and
   homework reminders from the cron (each claimed once), bookings completed and
   old holds tidied; admin pages for users (suspend), courses (archive), a class's
   bookings (cancel with refund), reviews (hide) and a Services panel; a Menu
   button for phones; a Playwright browser test with a fake SSLCommerz in CI.
+  381 tests, 28 of 28 planted mistakes caught; the browser test passes in CI and
+  every page fits 390 px; the live admin pages checked on a phone screen (23/23).
   Briefing: [M7-reminders-admin-phone](briefings/M7-reminders-admin-phone.md).
 - **Progress:** tick steps in [§6](#6-milestones) here and on the
   [TutorSpace Walkthrough](https://claude.ai/artifact/BjkWpW1EjkBRHQiawbf2pj)
@@ -482,7 +484,7 @@ Plan approved 2026-12-13. One stage, built and checked locally before it went in
 - [x] Remaining admin pages: reviews, users, courses
 - [x] Phone layouts for every page (390px)
 - [x] Playwright end-to-end test in CI (SSLCommerz step stubbed)
-- [ ] M7 gate passed and defence briefing written
+- [x] M7 gate passed and defence briefing written (2026-12-13)
 
 **Decisions (approved 2026-12-13)**
 

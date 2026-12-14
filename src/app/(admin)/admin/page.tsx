@@ -45,15 +45,15 @@ export default async function AdminHomePage() {
           ))}
         </ul>
       )}
-      <section aria-label="Accounts" className="grid gap-4 sm:grid-cols-3">
+      <section aria-label="Accounts" className="grid grid-cols-3 gap-2 sm:gap-4">
         {tiles.map((tile) => (
           <Link
             key={tile.label}
             href={tile.href}
-            className="flex flex-col gap-1 rounded-xl bg-card p-5 hover:bg-raised focus-visible:ring-3 focus-visible:ring-ring/60 focus-visible:outline-none"
+            className="flex min-w-0 flex-col gap-1 rounded-xl bg-card p-3 hover:bg-raised sm:p-5 focus-visible:ring-3 focus-visible:ring-ring/60 focus-visible:outline-none"
           >
-            <span className="text-muted-foreground">{tile.label}</span>
-            <span className="font-heading text-4xl font-bold tabular-nums">{tile.value}</span>
+            <span className="truncate text-sm text-muted-foreground sm:text-base">{tile.label}</span>
+            <span className="font-heading text-3xl font-bold tabular-nums sm:text-4xl">{tile.value}</span>
           </Link>
         ))}
       </section>
