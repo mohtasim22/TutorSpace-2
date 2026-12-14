@@ -73,3 +73,30 @@ export function formatClassTime(startsAt: Date, endsAt: Date): string {
   const end = sameDay ? formatClock(endsAt) : `${formatDay(endsAt)} ${formatClock(endsAt)}`;
   return `${formatDay(startsAt)} · ${formatClock(startsAt)} to ${end}`;
 }
+// ---------- Days in Bangladesh time ----------
+
+// The UTC moment when the Dhaka day holding `date` began (00:00 in Dhaka).
+export function dhakaDayStart(date: Date): Date {
+  return new Date(`${toDhakaInput(date).slice(0, 10)}T00:00:00${DHAKA_OFFSET}`);
+}
+
+// Whole days later (Dhaka has no daylight saving, so a day is always 24 hours).
+export function addDays(date: Date, days: number): Date {
+  return new Date(date.getTime() + days * 86_400_000);
+}
+
+// "Today", "Tomorrow", or "Fri 13 Dec", for the day a class starts.
+export function dayLabel(date: Date, now: Date): string {
+  const day = dhakaDayStart(date).getTime();
+  const today = dhakaDayStart(now).getTime();
+  if (day === today) return "Today";
+  if (day === addDays(new Date(today), 1).getTime()) return "Tomorrow";
+  return formatDay(date);
+}
+
+// The two lines of a day badge: "FRI" and "13".
+export function dayBadge(date: Date): { weekday: string; day: string } {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: TIME_ZONE, weekday: "short", day: "numeric" }).formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? "";
+  return { weekday: part("weekday").toUpperCase(), day: part("day") };
+}

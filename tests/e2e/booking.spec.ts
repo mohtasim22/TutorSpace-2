@@ -4,7 +4,8 @@ import { expect, test, type Browser, type BrowserContext, type Page } from "@pla
 // The whole path of the platform in a real browser, against the test database and the fake
 // SSLCommerz (see playwright.config.ts):
 //   1. a tutor signs up, an admin approves them, the tutor makes a course and a class;
-//      a student books a seat, pays on the payment page, and the seat is confirmed;
+//      a student books a seat, pays on the payment page, and the seat is confirmed; the class
+//      then shows on both home pages, the schedules, earnings and the lists;
 //   2. every page fits a phone screen (390 px), for each kind of user;
 //   3. an admin cancels the booking, the money goes back, and the refund finishes.
 // It makes its own e2e-*@example.com accounts and removes them (and only them) before and after.
@@ -177,6 +178,34 @@ test.describe.serial("booking, phone layout and refund", () => {
       await t.goto(`/tutor/courses/${state.courseId}`);
       await expect(t.getByText(`E2E Student ${stamp}`)).toBeVisible();
     });
+
+    await test.step("the class shows on the home pages, schedules, lists and earnings", async () => {
+      const s = state.student!.page;
+      await s.goto("/student");
+      await expect(s.getByRole("region", { name: "Next class" })).toContainText(CLASS);
+      const [{ week }] = await sql`select to_char("startsAt" at time zone 'Asia/Dhaka', 'YYYY-MM-DD') as week
+        from "classSlot" where id = ${state.classId}`;
+      await s.goto(`/student/schedule?week=${week}`);
+      await expect(s.getByRole("link", { name: new RegExp(CLASS) })).toBeVisible();
+      await s.goto("/student/courses");
+      await expect(s.getByRole("link", { name: new RegExp(COURSE) })).toBeVisible();
+
+      const t = state.tutor!.page;
+      await t.goto("/tutor");
+      await expect(t.getByRole("region", { name: "Next class" })).toContainText(CLASS);
+      await expect(t.getByRole("region", { name: "Next class" })).toContainText("1 of 2 seats taken");
+      await t.goto(`/tutor/schedule?week=${week}`);
+      await expect(t.getByText(`E2E Student ${stamp}`)).toBeVisible();
+      await t.goto("/tutor/earnings");
+      await expect(t.getByText("1 payment in all")).toBeVisible();
+
+      const a = state.admin!.page;
+      await a.goto(`/admin/bookings?q=${encodeURIComponent(CLASS)}`);
+      await expect(a.getByRole("link", { name: new RegExp(`E2E Student ${stamp}`) })).toContainText("Paid");
+
+      await s.goto(`/classes?q=${encodeURIComponent(CLASS)}`);
+      await expect(s.getByRole("link", { name: new RegExp(CLASS) })).toContainText("1 seat left");
+    });
   });
 
   test("every page fits a phone screen", async ({ browser }) => {
@@ -185,13 +214,23 @@ test.describe.serial("booking, phone layout and refund", () => {
 
     const visitor = await browser.newContext({ viewport: PHONE });
     const anon = await visitor.newPage();
-    for (const path of ["/", "/tutors", `/tutors/${tutorProfileId}`, `/classes/${classId}`, "/sign-in", "/sign-up"]) {
+    for (const path of ["/", "/tutors", `/tutors/${tutorProfileId}`, "/classes", `/classes/${classId}`, "/about", "/sign-in", "/sign-up", "/no-such-page"]) {
       await expectFitsPhone(anon, path);
     }
     await visitor.close();
 
     await student!.page.setViewportSize(PHONE);
-    for (const path of ["/student", "/student/bookings", "/student/homework", "/notifications", "/account", `/classes/${classId}`, `/courses/${courseId}`]) {
+    for (const path of [
+      "/student",
+      "/student/bookings",
+      "/student/schedule",
+      "/student/courses",
+      "/student/homework",
+      "/notifications",
+      "/account",
+      `/classes/${classId}`,
+      `/courses/${courseId}`,
+    ]) {
       await expectFitsPhone(student!.page, path);
     }
 
@@ -201,6 +240,9 @@ test.describe.serial("booking, phone layout and refund", () => {
       "/tutor/courses",
       `/tutor/courses/${courseId}`,
       `/tutor/courses/${courseId}/classes/new`,
+      "/tutor/schedule",
+      "/tutor/earnings",
+      "/tutor/reviews",
       "/tutor/profile",
       "/tutor/profile/edit",
       `/courses/${courseId}`,
@@ -218,6 +260,7 @@ test.describe.serial("booking, phone layout and refund", () => {
       "/admin/courses",
       `/admin/courses/${courseId}`,
       `/admin/classes/${classId}`,
+      "/admin/bookings",
       "/admin/reviews",
       "/admin/payments",
     ]) {

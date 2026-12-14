@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
@@ -25,9 +25,17 @@ const roles: { value: Role; title: string; hint: string }[] = [
   },
 ];
 
+// The address does not change while the form is open, so there is nothing to listen to.
+const noChanges = () => () => {};
+
 export function SignUpForm() {
   const router = useRouter();
-  const [role, setRole] = useState<Role>("STUDENT");
+  // "Apply to teach" links here with ?role=TUTOR, which starts with "I want to teach" chosen.
+  // The address is read in the browser (on the server: none), so the page itself stays
+  // fixed and shows no loading screen before the form. A click on a choice wins.
+  const fromLink = useSyncExternalStore(noChanges, () => new URLSearchParams(window.location.search).get("role"), () => null);
+  const [chosen, setRole] = useState<Role | null>(null);
+  const role: Role = chosen ?? (fromLink === "TUTOR" ? "TUTOR" : "STUDENT");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 

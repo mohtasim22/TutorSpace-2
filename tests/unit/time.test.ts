@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { formatClassTime, formatClock, formatDay, fromDhakaInput, greeting, toDhakaInput } from "@/lib/time";
+import {
+  addDays,
+  dayBadge,
+  dayLabel,
+  dhakaDayStart,
+  formatClassTime,
+  formatClock,
+  formatDay,
+  fromDhakaInput,
+  greeting,
+  toDhakaInput,
+} from "@/lib/time";
 
 // Times are stored in UTC; Bangladesh is UTC+6 all year (no daylight saving).
 describe("greeting", () => {
@@ -59,5 +70,24 @@ describe("showing class times", () => {
     const late = new Date("2026-12-11T17:00:00Z"); // 11:00 pm
     const afterMidnight = new Date("2026-12-11T18:30:00Z"); // 12:30 am, Sat 12 Dec
     expect(formatClassTime(late, afterMidnight)).toBe("Fri 11 Dec · 11:00 pm to Sat 12 Dec 12:30 am");
+  });
+});
+describe("days in Bangladesh time", () => {
+  it("a Dhaka day starts at 18:00 UTC the evening before", () => {
+    // 1:30 am on Mon 14 Dec in Dhaka is still Sunday 19:30 UTC.
+    expect(dhakaDayStart(new Date("2026-12-13T19:30:00Z"))).toEqual(new Date("2026-12-13T18:00:00Z"));
+    expect(dhakaDayStart(new Date("2026-12-13T17:59:00Z"))).toEqual(new Date("2026-12-12T18:00:00Z"));
+    expect(addDays(new Date("2026-12-13T18:00:00Z"), 7)).toEqual(new Date("2026-12-20T18:00:00Z"));
+  });
+
+  it("labels a class's day as today, tomorrow or the date, by the Dhaka calendar", () => {
+    const now = new Date("2026-12-13T15:00:00Z"); // Sun 9:00 pm
+    expect(dayLabel(new Date("2026-12-13T17:00:00Z"), now)).toBe("Today"); // 11:00 pm
+    expect(dayLabel(new Date("2026-12-13T18:30:00Z"), now)).toBe("Tomorrow"); // Mon 12:30 am
+    expect(dayLabel(new Date("2026-12-15T12:00:00Z"), now)).toBe("Tue 15 Dec");
+  });
+
+  it("day badge: weekday and date in Dhaka", () => {
+    expect(dayBadge(new Date("2026-12-13T19:00:00Z"))).toEqual({ weekday: "MON", day: "14" });
   });
 });

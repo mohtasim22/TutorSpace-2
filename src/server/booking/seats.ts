@@ -7,7 +7,12 @@ type Db = Prisma.TransactionClient;
 // The bookings that take a seat: paid ones, and holds whose 15 minutes haven't run out.
 // An expired hold stops counting at once, so no timer is needed to free its seat.
 export function seatTakingWhere(classId: string, now: Date): Prisma.BookingWhereInput {
-  return { classId, OR: [{ status: "CONFIRMED" }, { status: "HELD", holdExpiresAt: { gt: now } }] };
+  return { classId, ...seatTaking(now) };
+}
+
+// The same rule without a class, to count seats for many classes at once (a list of classes).
+export function seatTaking(now: Date) {
+  return { OR: [{ status: "CONFIRMED" as const }, { status: "HELD" as const, holdExpiresAt: { gt: now } }] };
 }
 
 export function seatsTaken(client: Db, classId: string, now: Date): Promise<number> {

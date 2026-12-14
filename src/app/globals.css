@@ -52,6 +52,7 @@
   --color-warning-soft: var(--warning-soft);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
+  --color-tray: var(--tray);
 
   /* 6px controls, 10px panels */
   --radius-sm: 0.25rem;
@@ -97,6 +98,7 @@
   --warning-soft: #3a2a1c;
   --danger: #ff9a8f; /* danger text and badges */
   --danger-soft: #3a1f1c;
+  --tray: #6b4f3a; /* the wooden chalk tray under the board card (D1 mockup) */
 
   --chart-1: #f4d35e;
   --chart-2: #8ee0a8;

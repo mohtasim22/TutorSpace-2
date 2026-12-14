@@ -64,6 +64,11 @@ built · 5 Data model compared with v1 · 6 Milestones · 7 How we work ·
   381 tests, 28 of 28 planted mistakes caught; the browser test passes in CI and
   every page fits 390 px; the live admin pages checked on a phone screen (23/23).
   Briefing: [M7-reminders-admin-phone](briefings/M7-reminders-admin-phone.md).
+- **Done:** Site pages (2026-12-14, between M7 and M8): the Chalkboard home page,
+  a Classes list, About, a footer, 404 and error pages; home dashboards for
+  students and tutors, weekly schedules, My courses, tutor earnings and reviews,
+  and an admin bookings list. No database change; 410 tests; the browser test
+  covers the new pages. Briefing: [site-pages](briefings/site-pages.md).
 - **Progress:** tick steps in [§6](#6-milestones) here and on the
   [TutorSpace Walkthrough](https://claude.ai/artifact/BjkWpW1EjkBRHQiawbf2pj)
   page, which shows the progress bar. Both are updated after each review.
@@ -502,6 +507,24 @@ Plan approved 2026-12-13. One stage, built and checked locally before it went in
 | E2E test | Playwright on the built app and the Neon test branch, with a fake SSLCommerz on localhost:4010. The gateway rule allows a localhost page only when the configured gateway is that same localhost address |
 
 **Done when:** every page works at 390px; the end-to-end test passes in CI.
+
+### Site pages (between M7 and M8)
+
+Plan approved 2026-12-14: bring back the pages version 1 had, in the Chalkboard design.
+
+- [x] Public: home page from the D1 mockup, `/classes`, `/about`, footer, 404 and error pages
+- [x] Student: home dashboard, `/student/schedule`, `/student/courses`
+- [x] Tutor: home dashboard, `/tutor/schedule`, `/tutor/earnings`, `/tutor/reviews`
+- [x] Admin: `/admin/bookings`
+- [x] Tests, browser test, briefing ([site-pages](briefings/site-pages.md))
+
+| Topic | Decision |
+|---|---|
+| Data | No schema change; every page reads stored rows with an explicit `select`, after the role check |
+| Week | Saturday to Friday, Bangladesh days; `?week=YYYY-MM-DD`, anything else is this week |
+| Earnings | Only PAID payments; no refund = earned (split held / to come); any refund state = refunded or on its way back; Bangladesh months |
+| One yellow action | The next-class banner is the yellow action on a dashboard; header buttons are grey |
+| Seats left | One shared rule (`seatTaking`): paid seats plus holds still running, as in the booking check |
 
 ### M8 — Own whiteboard server (optional)
 
