@@ -133,7 +133,31 @@ tests check that the wrong role is refused **before** the database is touched.
   and the 404 page too.
 - typecheck, lint and the production build are clean.
 
-## 9. Likely questions
+## 9. The live check (passed 2026-12-14)
+
+After the push (CI run 48 green), a script opened the live site in a visible
+browser and only looked; nothing was booked, paid or changed. The admin signed in
+by hand in that window, so the script never saw a password and kept no login.
+
+- **Admin, phone size:** Bookings opens and fits, is in the menu, lists the
+  bookings, and the Paid tab filters them.
+- **Public pages, signed out, phone and computer:** the home page (hero, "Coming
+  up on the board", footer), Classes and its "this week" filter, About, the 404
+  page (answers "not found" with the Chalkboard page), and `/sign-up?role=TUTOR`
+  starting with "I want to teach" chosen. The phone menu has Find a tutor,
+  Classes and About.
+- **Tutor** (a test account): home, Schedule (Next week works; a nonsense week in
+  the address shows this week), Earnings and Reviews, all fitting a phone, with
+  the new links in the menu.
+- **Student** (one new test account): home with "No classes yet" and Browse
+  classes as the one yellow action, Schedule with seven days, My courses with
+  "No courses yet". Opening a tutor or admin page sends the student back to their
+  own home.
+
+Every page fitted a 390 px screen. The test accounts are removed by hand
+afterwards, as after the earlier gates.
+
+## 10. Likely questions
 
 **Why no database change?**
 Everything shown is already stored: bookings, payments with their refund state,
