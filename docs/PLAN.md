@@ -50,11 +50,13 @@ built · 5 Data model compared with v1 · 6 Milestones · 7 How we work ·
   (including a real-database race test for ratings), a local browser check
   (26/26), deployed. Its live gate needs a paid student, so it waits for the
   SSLCommerz sandbox. Briefing: [M5-coursework](briefings/M5-coursework.md).
-- **Waiting:** M6 · AI study tools (plan approved 2026-12-12): a summary and
-  practice quizzes from a PDF with Claude Sonnet 5.5, a tutor-checked class quiz,
-  "Report a problem", and the hourly limit; 349 tests, 30 of 30 planted mistakes
-  caught, a local browser check (27/27), deployed. It needs only the Anthropic
-  API key (the pages say so until then), then the M6 gate.
+- **Built, switched off on the live site:** M6 · AI study tools (plan approved
+  2026-12-12): a summary and practice quizzes from a PDF with Claude Sonnet 5.5,
+  a tutor-checked class quiz, "Report a problem", and the hourly limit; 349 tests,
+  30 of 30 planted mistakes caught, a local browser check (27/27), deployed. The
+  AI needs a paid `ANTHROPIC_API_KEY`; decided 2026-12-18 not to buy one, so the
+  key is not set and the PDF page says the AI tools aren't set up. The M6 live
+  gate is not run; the report states this as a limit.
   Briefing: [M6-ai-study-tools](briefings/M6-ai-study-tools.md).
 - **Done:** M7 · Reminders, admin, phone (gate passed 2026-12-13): class and
   homework reminders from the cron (each claimed once), bookings completed and
@@ -460,7 +462,8 @@ Plan approved 2026-12-12. One stage, built and checked locally before it went in
 - [x] Interactive quiz player
 - [x] Tutor publishes a reviewed quiz to the course
 - [x] "Report a problem" notifies the tutor
-- [ ] M6 gate passed and defence briefing written
+- [x] Defence briefing written
+- [ ] ~~M6 live gate~~ not run: no Anthropic API key (cost; decided 2026-12-18)
 
 **Decisions (approved 2026-12-12)**
 
@@ -526,14 +529,14 @@ Plan approved 2026-12-14: bring back the pages version 1 had, in the Chalkboard 
 | One yellow action | The next-class banner is the yellow action on a dashboard; header buttons are grey |
 | Seats left | One shared rule (`seatTaking`): paid seats plus holds still running, as in the booking check |
 
-### M8 — Own whiteboard server (optional)
+### M8 — Own whiteboard server (optional) · skipped
 
-- [ ] Self-hosted tldraw sync server (for example on Cloudflare)
-- [ ] Signed pass from the app, checked before joining a room
-- [ ] M8 gate passed and defence briefing written
+**Skipped (decided 2026-12-14)** to keep the time for M9. The hosted sync with the
+keyed room id stays; the report names the gap (the room id works for anyone who
+has it) and the fix (our own sync server checking a signed pass) as future work.
 
-**Done when:** the board cannot be opened without a valid pass. If time runs
-short, skip it: the hosted sync with the keyed room id still works.
+- ~~Self-hosted tldraw sync server (for example on Cloudflare)~~
+- ~~Signed pass from the app, checked before joining a room~~
 
 ### M9 — Report & defence
 
@@ -544,6 +547,17 @@ short, skip it: the hosted sync with the keyed room id still works.
 - [ ] Update the defence page
 - [ ] Re-run Turnitin
 - [ ] Hand report v2 to the supervisor
+
+**Decisions (2026-12-18)**
+
+| Topic | Decision |
+|---|---|
+| Report source | A local folder, kept out of this public repo until Turnitin is done |
+| When | The rewrite waits for the SSLCommerz sandbox (in maintenance; SSLCommerz will email when it is back) |
+| User study | Yes, 5–10 people, anonymous, with the supervisor's OK on ethics |
+| Turnitin and slides | Done by one week before the defence (24 January 2027) |
+| AI tools | No Anthropic API key: described as built and tested, switched off on the live site |
+| Submission date | December 2026 (to be confirmed) |
 
 **Done when:** report v2 is ready for the supervisor.
 

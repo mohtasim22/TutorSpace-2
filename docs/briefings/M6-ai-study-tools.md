@@ -204,7 +204,28 @@ Migration `20261213120000_ai_study_tools`:
 - `typecheck`, `lint` and `build` are clean; with the test database migrated, all
   349 tests pass (341 unit + 8 real-database).
 
-## 11. Known limits
+## 11. Status on the live site: switched off (no API key)
+
+The AI calls Anthropic's API, which is paid by use. On 2026-12-18 it was decided
+not to buy a key, so **`ANTHROPIC_API_KEY` is not set** on the live site. The app
+handles this on purpose: the check "is the AI set up?" comes right after the
+access check, so the PDF page says "The AI study tools aren't set up on this
+server yet." and nothing else changes. Notes, homework, published quizzes and the
+rest of the course space work as before.
+
+What this means for the defence:
+
+- The feature is **built and tested**, but has **not been run against the real
+  model**, so the live gate was not done. Say so plainly.
+- What was checked without the key: unit tests with Claude's answers stood in
+  (including cut-off and refused answers), the real-database race test of the
+  hourly limit, 30 of 30 planted mistakes caught, and a browser check with quizzes
+  written into the database exactly as Claude would return them.
+- Switching it on needs no code change: a key from platform.claude.com, set in
+  `.env` and in Vercel, then a redeploy. Estimated cost about 5–30 US cents per
+  summary or quiz, depending on the PDF's length.
+
+## 12. Known limits
 
 - **Scanned PDFs:** Claude reads the page pictures too, but a poor scan gives a
   weaker quiz. The instructions tell it to use only what is readable.
@@ -217,7 +238,7 @@ Migration `20261213120000_ai_study_tools`:
 - **AI mistakes:** a student's quiz is not checked by a person, which is why it is
   labelled, never graded, and has "Report a problem".
 
-## 12. Likely questions
+## 13. Likely questions
 
 **Why not let the browser send the PDF to Claude?**
 Then the key would be in the browser, and anyone could use it for anything. The
@@ -244,3 +265,10 @@ our checks or the tutor drop.
 **Why Sonnet and not Opus?**
 Half the price, and these tasks (summarise, ask questions about a document) are
 well within its ability. The model is one constant if that ever changes.
+
+**Why doesn't the AI work on the live site?**
+It needs a paid Anthropic API key, and I chose not to spend on one for the
+thesis. The app was built for that case: it says the AI isn't set up and
+everything else keeps working. The logic around the model (who may ask, the
+hourly limit, checking the answer's shape, labels, reports) is tested without it;
+switching it on is one setting.
