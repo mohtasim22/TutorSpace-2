@@ -7,7 +7,7 @@ export const QUIZZES_PER_HOUR = 10;
 // Takes one of the person's quiz requests for this hour, or says no. The count and the new row
 // are written in one transaction that first LOCKS the person's own user row, so several clicks
 // at the same moment take turns: twelve at once can't all see "9 so far" and all get through.
-// The row is written BEFORE Claude is asked, so a request that fails still counts.
+// The row is written BEFORE the AI is asked, so a request that fails still counts.
 export async function takeQuizSlot(userId: string, now: Date): Promise<boolean> {
   return db.$transaction((tx) => takeQuizSlotIn(tx, userId, now));
 }

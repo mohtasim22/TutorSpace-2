@@ -237,7 +237,7 @@ const reportSchema = z.object({
     .transform((text) => text || null),
 });
 
-// The question as the tutor will read it in the report, with the options and Claude's answer:
+// The question as the tutor will read it in the report, with the options and the AI's answer:
 // the student's own quiz is private, so the report carries its own copy.
 export function reportCopy(question: QuizQuestion): string {
   const letters = ["A", "B", "C", "D"];

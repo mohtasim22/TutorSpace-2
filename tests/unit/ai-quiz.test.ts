@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({ practiceQuiz: { create: vi.fn() } }));
 const ai = vi.hoisted(() => ({ materialAccess: vi.fn() }));
-const client = vi.hoisted(() => ({ aiConfigured: vi.fn(), askClaude: vi.fn() }));
+const client = vi.hoisted(() => ({ aiConfigured: vi.fn(), askAi: vi.fn() }));
 const limit = vi.hoisted(() => ({ takeQuizSlot: vi.fn(), QUIZZES_PER_HOUR: 10 }));
-const pdf = vi.hoisted(() => ({ pdfForClaude: vi.fn() }));
+const pdf = vi.hoisted(() => ({ readPdf: vi.fn() }));
 vi.mock("@/lib/db", () => ({ db }));
 vi.mock("@/server/ai/access", () => ({
   ...ai,
@@ -46,8 +46,8 @@ beforeEach(() => {
   ai.materialAccess.mockResolvedValue(allowed("STUDENT"));
   client.aiConfigured.mockReturnValue(true);
   limit.takeQuizSlot.mockResolvedValue(true);
-  pdf.pdfForClaude.mockResolvedValue({ type: "document" });
-  client.askClaude.mockResolvedValue({ title: " Newton's laws ", questions: [good(1), good(2)] });
+  pdf.readPdf.mockResolvedValue({ base64: "JVBERi0=", title: "Chapter 3" });
+  client.askAi.mockResolvedValue({ title: " Newton's laws ", questions: [good(1), good(2)] });
   db.practiceQuiz.create.mockResolvedValue({ id: "q1" });
 });
 
@@ -104,12 +104,12 @@ describe("makeQuiz", () => {
     expect(db.practiceQuiz.create.mock.calls[0][0].data).not.toHaveProperty("publishedAt");
   });
 
-  it("order: access first; an outsider never reaches the AI check, the limit or Claude", async () => {
+  it("order: access first; an outsider never reaches the AI check, the limit or the AI", async () => {
     ai.materialAccess.mockResolvedValue({ ok: false, message: "A course space is for …" });
     await expect(makeQuiz("m1", now)).resolves.toEqual({ ok: false, message: "A course space is for …" });
     expect(client.aiConfigured).not.toHaveBeenCalled();
     expect(limit.takeQuizSlot).not.toHaveBeenCalled();
-    expect(pdf.pdfForClaude).not.toHaveBeenCalled();
+    expect(pdf.readPdf).not.toHaveBeenCalled();
   });
 
   it("an admin is refused before the AI check", async () => {
@@ -130,18 +130,18 @@ describe("makeQuiz", () => {
       ok: false,
       message: "You can make 10 quizzes an hour. Try again a little later.",
     });
-    expect(pdf.pdfForClaude).not.toHaveBeenCalled();
-    expect(client.askClaude).not.toHaveBeenCalled();
+    expect(pdf.readPdf).not.toHaveBeenCalled();
+    expect(client.askAi).not.toHaveBeenCalled();
   });
 
-  it("a problem with the PDF or Claude is shown as a message and nothing is saved", async () => {
-    pdf.pdfForClaude.mockRejectedValue(new AiError("The PDF is larger than 10 MB."));
+  it("a problem with the PDF or the AI is shown as a message and nothing is saved", async () => {
+    pdf.readPdf.mockRejectedValue(new AiError("The PDF is larger than 10 MB."));
     await expect(makeQuiz("m1", now)).resolves.toEqual({ ok: false, message: "The PDF is larger than 10 MB." });
-    pdf.pdfForClaude.mockResolvedValue({ type: "document" });
-    client.askClaude.mockRejectedValue(new AiError("Claude declined to work on this PDF. Ask your tutor to check the file."));
+    pdf.readPdf.mockResolvedValue({ base64: "JVBERi0=", title: "Chapter 3" });
+    client.askAi.mockRejectedValue(new AiError("The AI declined to work on this PDF. Ask your tutor to check the file."));
     await expect(makeQuiz("m1", now)).resolves.toMatchObject({ ok: false });
-    client.askClaude.mockResolvedValue({ title: "t", questions: [{ ...good(1), options: ["a"] }] });
-    await expect(makeQuiz("m1", now)).resolves.toEqual({ ok: false, message: "Claude's quiz didn't come out right. Try again." });
+    client.askAi.mockResolvedValue({ title: "t", questions: [{ ...good(1), options: ["a"] }] });
+    await expect(makeQuiz("m1", now)).resolves.toEqual({ ok: false, message: "The AI's quiz didn't come out right. Try again." });
     expect(db.practiceQuiz.create).not.toHaveBeenCalled();
   });
 });

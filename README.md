@@ -20,7 +20,7 @@ belong to, and one server function decides who may enter the live class.
 Next.js 16 (App Router, server actions), TypeScript, Tailwind CSS + shadcn/ui,
 Prisma + PostgreSQL (Neon), Better Auth (email + Google), Zod, SSLCommerz
 (sandbox), Daily.co (video), tldraw (whiteboard), Cloudinary (files), Anthropic
-SDK (AI study tools), Nodemailer, cron-job.org, Vitest, Playwright, GitHub
+SDK or Google Gen AI SDK (AI study tools), Nodemailer, cron-job.org, Vitest, Playwright, GitHub
 Actions, Vercel.
 
 ## Run it locally
@@ -49,23 +49,35 @@ server variables only; the only `NEXT_PUBLIC_` values are public by design.
 | `DAILY_API_KEY` | live class video | the live page says video isn't set up |
 | `WHITEBOARD_SECRET`, `NEXT_PUBLIC_TLDRAW_LICENSE_KEY` | live class whiteboard | no board |
 | `NEXT_PUBLIC_CLOUDINARY_*` | PDF notes, homework files, saved boards | uploads are off |
-| `ANTHROPIC_API_KEY` | AI study tools (PDF summaries and practice quizzes) | the PDF page says the AI tools aren't set up; everything else works |
+| `ANTHROPIC_API_KEY` | AI study tools with Claude (the default) | the PDF page says the AI tools aren't set up; everything else works |
+| `AI_PROVIDER=gemini`, `GEMINI_API_KEY` | AI study tools with Google's Gemini instead (free tier) | as above |
 
-### The AI study tools need a paid API key
+### The AI study tools: Claude, or Gemini for free
 
-The summaries and quizzes call Claude through Anthropic's API, which is billed by
-use. **The key is not set on the live site** (a decision to avoid the cost), so
-there the PDF page says "The AI study tools aren't set up on this server yet."
-The feature is built and tested (unit tests with Claude's answers stood in, a
-real-database test of the hourly limit, and a browser check with quizzes written
-into the database).
+The summaries and quizzes go through one function, `askAi` in
+`src/server/ai/client.ts`, which calls one of two models:
 
-To switch it on: create a key at platform.claude.com (API keys), buy a little
-credit and set a spending limit, then put it in `.env` and in Vercel's
-environment variables as `ANTHROPIC_API_KEY` and redeploy. Model: Claude Sonnet
-5.5 (`AI_MODEL` in `src/server/ai/client.ts`). Estimated cost: about 5–30 US
-cents per summary or quiz, depending on the PDF's length; a summary is made once
-per PDF and quizzes are limited to 10 per person per hour.
+- **Claude** (the default, the one the design is built around): Claude Sonnet 5.5
+  through Anthropic's API, billed by use. Create a key at platform.claude.com
+  (API keys), buy a little credit, set a spending limit, and set
+  `ANTHROPIC_API_KEY`. Estimated cost: about 5–30 US cents per summary or quiz,
+  depending on the PDF's length.
+- **Gemini** (free, for testing): set `AI_PROVIDER=gemini` and `GEMINI_API_KEY`
+  (a free key from Google AI Studio, aistudio.google.com → Get API key). The
+  model is `gemini-flash-latest`; `GEMINI_MODEL` may name a fixed one. On the
+  free tier Google may use what is sent to improve its products, so use test
+  PDFs only, and the free daily limits are small.
+
+Whichever model answers, the rules around it are the same: the access check, the
+hourly limit (10 quizzes per person), the PDF checks (our Cloudinary, a real PDF,
+at most 10 MB), and the answer is checked against a Zod schema before it is used.
+A summary is made once per PDF and shared by the course.
+
+With neither key set the PDF page says "The AI study tools aren't set up on this
+server yet." and everything else works. The feature is tested with unit tests
+(both models' answers stood in), a real-database test of the hourly limit, and a
+browser check with quizzes written into the database. Change the key in `.env`
+and in Vercel's environment variables, then redeploy.
 
 ## Checks
 
@@ -89,5 +101,6 @@ database. The browser test needs `TEST_DATABASE_URL`.
   sync service accepts anyone who has it. Our own sync server with a signed pass
   is future work.
 - Tutors are not paid out; the Earnings page shows what students paid.
-- The AI study tools are off on the live site until an Anthropic API key is set
-  (see above).
+- The AI study tools are off on the live site until an AI key is set (see
+  above). Gemini's free tier is for testing only: small limits, and Google may
+  use the PDFs sent to it.

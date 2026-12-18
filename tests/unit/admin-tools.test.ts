@@ -166,6 +166,7 @@ describe("setReviewStatus", () => {
 describe("listServices", () => {
   it("says only yes or no, never a value", async () => {
     for (const name of ["SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "EMAIL_FROM"]) vi.stubEnv(name, `secret-${name}`);
+    vi.stubEnv("AI_PROVIDER", "");
     vi.stubEnv("ANTHROPIC_API_KEY", "");
     vi.stubEnv("CRON_SECRET", "short-secret");
     const services = await listServices();
@@ -173,6 +174,14 @@ describe("listServices", () => {
     expect(byName).toMatchObject({ Email: true, "Claude (AI)": false, Cron: false });
     expect(JSON.stringify(services)).not.toContain("secret-");
     expect(JSON.stringify(services)).not.toContain("short-secret");
+  });
+
+  it("with Gemini chosen, the AI row names Gemini and waits for Google's key", async () => {
+    vi.stubEnv("AI_PROVIDER", "gemini");
+    vi.stubEnv("ANTHROPIC_API_KEY", "anthropic-key");
+    vi.stubEnv("GEMINI_API_KEY", "");
+    const ai = (await listServices()).find((s) => s.name === "Gemini (AI)");
+    expect(ai).toMatchObject({ ready: false, missing: "GEMINI_API_KEY" });
   });
 
   it("needs a cron secret of 32 characters or more", async () => {

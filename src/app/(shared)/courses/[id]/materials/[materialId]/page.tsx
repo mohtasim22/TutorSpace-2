@@ -12,7 +12,7 @@ import { pageNow } from "@/server/time";
 
 export const metadata: Metadata = { title: "Study a PDF · TutorSpace" };
 
-// Asking Claude takes up to a minute or two; the buttons on this page may run that long.
+// Asking the AI takes up to a minute or two; the buttons on this page may run that long.
 export const maxDuration = 300;
 
 const QUIZ_WAIT = "Writing your quiz… this takes up to a minute";
@@ -152,7 +152,7 @@ export default async function MaterialPage({ params }: { params: Promise<{ id: s
       <QuizList
         id="class-quizzes"
         heading={manage ? "Quizzes for the class" : "From your tutor"}
-        note={manage ? "Claude writes a draft; check it, then share it with the class." : "Reviewed by your tutor."}
+        note={manage ? "The AI writes a draft; check it, then share it with the class." : "Reviewed by your tutor."}
         empty={manage ? "None yet." : "Your tutor hasn't shared a quiz on this PDF yet."}
         quizzes={page.courseQuizzes}
         showState={manage || page.role === "ADMIN"}

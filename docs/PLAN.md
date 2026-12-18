@@ -55,8 +55,9 @@ built · 5 Data model compared with v1 · 6 Milestones · 7 How we work ·
   a tutor-checked class quiz, "Report a problem", and the hourly limit; 349 tests,
   30 of 30 planted mistakes caught, a local browser check (27/27), deployed. The
   AI needs a paid `ANTHROPIC_API_KEY`; decided 2026-12-18 not to buy one, so the
-  key is not set and the PDF page says the AI tools aren't set up. The M6 live
-  gate is not run; the report states this as a limit.
+  key is not set and the PDF page says the AI tools aren't set up. Google's
+  Gemini (free tier) added the same day as a second option (`AI_PROVIDER=gemini`,
+  `GEMINI_API_KEY`); the M6 live gate runs with Gemini once that key is set.
   Briefing: [M6-ai-study-tools](briefings/M6-ai-study-tools.md).
 - **Done:** M7 · Reminders, admin, phone (gate passed 2026-12-13): class and
   homework reminders from the cron (each claimed once), bookings completed and
@@ -192,7 +193,7 @@ as-is.
 | Input checks | Zod on every form, action and outside API answer |
 | Payments | SSLCommerz sandbox, BDT, plain `fetch` + Zod (no SDK) |
 | Live class | Daily.co (video), tldraw (whiteboard) |
-| Files and AI | Cloudinary (uploads from the browser), Anthropic SDK (server only) |
+| Files and AI | Cloudinary (uploads from the browser), Anthropic SDK (server only); Google Gen AI SDK for the free Gemini option (added 2026-12-18) |
 | Email and timers | Nodemailer (SMTP), cron-job.org (reminders) |
 | Tests | Vitest (rules), Playwright (browser), GitHub Actions on every push |
 | Hosting | Vercel, functions in Singapore (`sin1`) |
@@ -463,7 +464,8 @@ Plan approved 2026-12-12. One stage, built and checked locally before it went in
 - [x] Tutor publishes a reviewed quiz to the course
 - [x] "Report a problem" notifies the tutor
 - [x] Defence briefing written
-- [ ] ~~M6 live gate~~ not run: no Anthropic API key (cost; decided 2026-12-18)
+- [x] Gemini (free tier) added as a second model behind `askAi` (2026-12-18)
+- [ ] M6 live gate with Gemini (no Anthropic key: cost, decided 2026-12-18; waits for the Gemini key)
 
 **Decisions (approved 2026-12-12)**
 
@@ -556,7 +558,7 @@ has it) and the fix (our own sync server checking a signed pass) as future work.
 | When | The rewrite waits for the SSLCommerz sandbox (in maintenance; SSLCommerz will email when it is back) |
 | User study | Yes, 5–10 people, anonymous, with the supervisor's OK on ethics |
 | Turnitin and slides | Done by one week before the defence (24 January 2027) |
-| AI tools | No Anthropic API key: described as built and tested, switched off on the live site |
+| AI tools | No Anthropic API key (cost). Gemini free tier added as a second model for the live check and the user study, test PDFs only |
 | Submission date | December 2026 (to be confirmed) |
 
 **Done when:** report v2 is ready for the supervisor.

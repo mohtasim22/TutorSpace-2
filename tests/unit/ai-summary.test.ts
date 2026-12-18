@@ -5,8 +5,8 @@ const db = vi.hoisted(() => ({
   aiUsage: { create: vi.fn() },
 }));
 const ai = vi.hoisted(() => ({ materialAccess: vi.fn() }));
-const client = vi.hoisted(() => ({ aiConfigured: vi.fn(), askClaude: vi.fn() }));
-const pdf = vi.hoisted(() => ({ pdfForClaude: vi.fn() }));
+const client = vi.hoisted(() => ({ aiConfigured: vi.fn(), askAi: vi.fn() }));
+const pdf = vi.hoisted(() => ({ readPdf: vi.fn() }));
 vi.mock("@/lib/db", () => ({ db }));
 vi.mock("@/server/ai/access", () => ({
   ...ai,
@@ -44,8 +44,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   ai.materialAccess.mockResolvedValue(allowed("STUDENT"));
   client.aiConfigured.mockReturnValue(true);
-  client.askClaude.mockResolvedValue(answer);
-  pdf.pdfForClaude.mockResolvedValue({ type: "document" });
+  client.askAi.mockResolvedValue(answer);
+  pdf.readPdf.mockResolvedValue({ base64: "JVBERi0=", title: "Chapter 3" });
   db.material.updateMany.mockResolvedValue({ count: 1 });
 });
 
@@ -94,11 +94,11 @@ describe("claimSummary", () => {
 });
 
 describe("makeSummary", () => {
-  it("makes it once: claim, count the use, read the PDF, ask Claude, save it", async () => {
+  it("makes it once: claim, count the use, read the PDF, ask the AI, save it", async () => {
     await expect(makeSummary("m1", {}, now)).resolves.toEqual({ ok: true, summary: stored });
     expect(db.aiUsage.create).toHaveBeenCalledWith({ data: { userId: "u1", kind: "SUMMARY", createdAt: now }, select: { id: true } });
-    expect(pdf.pdfForClaude).toHaveBeenCalledWith("https://x/ch3.pdf", "Chapter 3");
-    expect(client.askClaude).toHaveBeenCalledWith(expect.objectContaining({ maxTokens: 8000, document: { type: "document" } }));
+    expect(pdf.readPdf).toHaveBeenCalledWith("https://x/ch3.pdf", "Chapter 3");
+    expect(client.askAi).toHaveBeenCalledWith(expect.objectContaining({ maxTokens: 8000, pdf: { base64: "JVBERi0=", title: "Chapter 3" } }));
     expect(db.material.update).toHaveBeenCalledWith({
       where: { id: "m1" },
       data: { summary: stored, summaryAt: expect.any(Date) },
@@ -118,10 +118,10 @@ describe("makeSummary", () => {
       message: "The AI study tools aren't set up on this server yet.",
     });
     expect(db.material.updateMany).not.toHaveBeenCalled();
-    expect(client.askClaude).not.toHaveBeenCalled();
+    expect(client.askAi).not.toHaveBeenCalled();
   });
 
-  it("an admin may look but not ask Claude; only the tutor makes it again", async () => {
+  it("an admin may look but not ask the AI; only the tutor makes it again", async () => {
     ai.materialAccess.mockResolvedValue(allowed("ADMIN"));
     await expect(makeSummary("m1", {}, now)).resolves.toMatchObject({ ok: false, message: expect.stringContaining("tutor and its students") });
     ai.materialAccess.mockResolvedValue(allowed("STUDENT"));
@@ -132,18 +132,18 @@ describe("makeSummary", () => {
     expect(db.material.updateMany).not.toHaveBeenCalled();
   });
 
-  it("someone else is already making it: no second call to Claude", async () => {
+  it("someone else is already making it: no second call to the AI", async () => {
     db.material.updateMany.mockResolvedValue({ count: 0 });
     db.material.findUnique.mockResolvedValue({ summary: null, summaryAt: null });
     await expect(makeSummary("m1", {}, now)).resolves.toMatchObject({ ok: false, busy: true });
-    expect(client.askClaude).not.toHaveBeenCalled();
+    expect(client.askAi).not.toHaveBeenCalled();
   });
 
   it("it was made meanwhile: that summary is returned", async () => {
     db.material.updateMany.mockResolvedValue({ count: 0 });
     db.material.findUnique.mockResolvedValue({ summary: stored, summaryAt: now });
     await expect(makeSummary("m1", {}, now)).resolves.toEqual({ ok: true, summary: stored });
-    expect(client.askClaude).not.toHaveBeenCalled();
+    expect(client.askAi).not.toHaveBeenCalled();
   });
 
   it("the tutor asks again within 5 minutes: told to wait", async () => {
@@ -154,11 +154,11 @@ describe("makeSummary", () => {
       ok: false,
       message: expect.stringContaining("5 minutes"),
     });
-    expect(client.askClaude).not.toHaveBeenCalled();
+    expect(client.askAi).not.toHaveBeenCalled();
   });
 
-  it("when Claude fails, the message is shown and the next person may try straight away", async () => {
-    client.askClaude.mockRejectedValue(new AiError("The AI is busy right now. Try again in a minute."));
+  it("when the AI fails, the message is shown and the next person may try straight away", async () => {
+    client.askAi.mockRejectedValue(new AiError("The AI is busy right now. Try again in a minute."));
     await expect(makeSummary("m1", {}, now)).resolves.toEqual({ ok: false, message: "The AI is busy right now. Try again in a minute." });
     expect(db.material.updateMany).toHaveBeenLastCalledWith({
       where: { id: "m1", summaryStartedAt: now, summaryAt: null },
@@ -168,8 +168,8 @@ describe("makeSummary", () => {
   });
 
   it("an unusable answer is not saved", async () => {
-    client.askClaude.mockResolvedValue({ overview: "", key_points: [], key_terms: [] });
-    await expect(makeSummary("m1", {}, now)).resolves.toEqual({ ok: false, message: "Claude's summary didn't come out right. Try again." });
+    client.askAi.mockResolvedValue({ overview: "", key_points: [], key_terms: [] });
+    await expect(makeSummary("m1", {}, now)).resolves.toEqual({ ok: false, message: "The AI's summary didn't come out right. Try again." });
     expect(db.material.update).not.toHaveBeenCalled();
   });
 });

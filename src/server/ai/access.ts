@@ -7,7 +7,7 @@ export type MaterialAccess =
       ok: true;
       access: Extract<CourseAccess, { ok: true }>;
       material: { id: string; courseId: string; title: string; fileUrl: string };
-      // May ask Claude for something about this material: the course's tutor or a paid student.
+      // May ask the AI for something about this material: the course's tutor or a paid student.
       // (An admin may look, but not spend the AI budget.)
       canUseAi: boolean;
     }

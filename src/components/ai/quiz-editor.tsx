@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 type Question = { question: string; options: string[]; answer: number; explanation: string };
 const LETTERS = ["A", "B", "C", "D"];
 
-// The tutor checks Claude's draft before the class sees it: fix any wording, the right answer
+// The tutor checks the AI's draft before the class sees it: fix any wording, the right answer
 // or the explanation, and untick a question to drop it. The server checks it all again.
 export function QuizEditor({ quizId, title, questions }: { quizId: string; title: string; questions: Question[] }) {
   const [state, formAction, pending] = useActionState<ActionState, FormData>(updateQuizAction, null);

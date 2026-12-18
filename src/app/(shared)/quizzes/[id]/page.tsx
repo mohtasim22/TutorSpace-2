@@ -93,7 +93,7 @@ export default async function QuizPage({
           ) : (
             <>
               <p className="w-full text-muted-foreground">
-                Claude wrote this draft. Try it below, fix anything that is wrong, then share it: the students in the
+                The AI wrote this draft. Try it below, fix anything that is wrong, then share it: the students in the
                 course are notified.
               </p>
               <ActionButton

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 
 // One button that sends a server action (make a summary, make a quiz, share a quiz, ...).
-// While it works the button says what is happening; asking Claude takes up to a minute, so the
+// While it works the button says what is happening; asking the AI takes up to a minute, so the
 // label says so instead of looking stuck. A refusal is shown as the server wrote it.
 export function ActionButton({
   action,
@@ -41,7 +41,7 @@ export function ActionButton({
       </Button>
       {pending && pendingLabel.includes("minute") && (
         <p role="status" className="text-sm text-muted-foreground">
-          Keep this page open. Claude is reading the PDF.
+          Keep this page open. The AI is reading the PDF.
         </p>
       )}
       {state?.ok === false && <FieldError>{state.message}</FieldError>}

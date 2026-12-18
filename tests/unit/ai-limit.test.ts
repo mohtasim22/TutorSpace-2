@@ -12,7 +12,7 @@ function fakeTx(used: number) {
 const now = new Date("2026-12-13T10:00:00Z");
 
 describe("takeQuizSlotIn: 10 quizzes per person per hour", () => {
-  it("locks the person's row, counts the last hour, and writes the new request before Claude is asked", async () => {
+  it("locks the person's row, counts the last hour, and writes the new request before the AI is asked", async () => {
     const tx = fakeTx(9);
     await expect(takeQuizSlotIn(tx as never, "u1", now)).resolves.toBe(true);
     expect(tx.$queryRaw).toHaveBeenCalledTimes(1);

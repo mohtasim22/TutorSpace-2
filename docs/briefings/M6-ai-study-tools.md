@@ -64,8 +64,9 @@ from the address saved on the material, and checks it again:
   header **and** by counting the bytes that actually arrive), and really starts
   with `%PDF-`, the first bytes of every PDF file.
 
-Then it goes to Claude as a "document" (the PDF's bytes, written as text in
-base64). Claude reads both the text and the pictures of each page.
+Then it is handed to the AI (the PDF's bytes, written as text in base64): to
+Claude as a "document", to Gemini as "inline data" (see section 12). Both read the
+text and the pictures of each page.
 
 ## 4. Answers in a fixed shape (structured output)
 
@@ -204,7 +205,7 @@ Migration `20261213120000_ai_study_tools`:
 - `typecheck`, `lint` and `build` are clean; with the test database migrated, all
   349 tests pass (341 unit + 8 real-database).
 
-## 11. Status on the live site: switched off (no API key)
+## 11. Status on the live site: no Claude key
 
 The AI calls Anthropic's API, which is paid by use. On 2026-12-18 it was decided
 not to buy a key, so **`ANTHROPIC_API_KEY` is not set** on the live site. The app
@@ -224,10 +225,59 @@ What this means for the defence:
 - Switching it on needs no code change: a key from platform.claude.com, set in
   `.env` and in Vercel, then a redeploy. Estimated cost about 5–30 US cents per
   summary or quiz, depending on the PDF's length.
+- To run it against a real model for free, Gemini was added as a second option
+  (section 12).
 
-## 12. Known limits
+## 12. A free second model: Gemini (added 2026-12-18)
 
-- **Scanned PDFs:** Claude reads the page pictures too, but a poor scan gives a
+So the feature can be run for real without paying, the server can also use
+Google's **Gemini**, which has a free tier. It is chosen with one setting:
+`AI_PROVIDER=gemini` plus `GEMINI_API_KEY` (a free key from Google AI Studio).
+Claude stays the default and the design is still built around it.
+
+How it fits (`src/server/ai/client.ts`):
+
+- Quizzes and summaries call **one function, `askAi`**. It looks at
+  `AI_PROVIDER` and calls `askClaude` or `askGemini`. Nothing else in the app
+  knows which model answered.
+- Everything **around** the model is shared and unchanged: the access check, "is
+  the AI set up?" (now: does the *chosen* provider have its key), the hourly
+  limit, the PDF download and checks, `cleanQuiz`, the labels and "Report a
+  problem".
+- **Gemini gets the same schema.** The Zod schema is written out as JSON Schema
+  (`z.toJSONSchema`) and sent with the request, so Gemini answers in JSON of that
+  shape. Then our server **checks the answer with Zod again**: a model's promise
+  to follow a schema is not trusted on its own. Broken JSON or a wrong shape
+  becomes "The AI's answer was incomplete. Try again."
+- **The same messages for the same problems:** a safety block ("declined"), an
+  answer cut off by the length limit ("incomplete"), too many requests (busy),
+  a bad PDF, or no connection. One retry and a two-minute limit, like Claude.
+  A key the provider refuses gets its own message ("aren't set up correctly …
+  Tell an admin"); Google answers a wrong key with a 400 that names
+  `API_KEY_INVALID`, which was checked against the real API.
+- The messages on screen now say "the AI" instead of "Claude", since either
+  model may answer.
+- Model: `gemini-flash-latest` (Google's fast model, the one the free tier
+  covers); `GEMINI_MODEL` can name a fixed version.
+
+Two things to say about the free tier:
+
+- **Privacy:** on the free tier Google may use what is sent to improve its
+  products. So it is used **only with test PDFs**, never real students' work.
+  A real deployment would use a paid key (Claude, or Gemini's paid tier).
+- **Limits:** the free tier allows only a small number of requests per minute
+  and per day, which is enough for testing and a demo, not for a whole class.
+
+Why this matters for the thesis: it shows the main idea holds. The **rules live in
+our server, not in the model**, so the model is one replaceable part. Swapping it
+changed one file; the access check, the limit and the answer check did not move.
+
+## 13. Known limits
+
+- **Two models, two kinds of answer:** Claude and Gemini write differently; the
+  checks are the same, but quality may differ. The report says which model made
+  the examples it shows.
+- **Scanned PDFs:** the model reads the page pictures too, but a poor scan gives a
   weaker quiz. The instructions tell it to use only what is readable.
 - **Waiting:** a quiz takes up to about a minute; the button says so. The page is
   allowed 300 seconds on Vercel.
@@ -238,7 +288,7 @@ What this means for the defence:
 - **AI mistakes:** a student's quiz is not checked by a person, which is why it is
   labelled, never graded, and has "Report a problem".
 
-## 13. Likely questions
+## 14. Likely questions
 
 **Why not let the browser send the PDF to Claude?**
 Then the key would be in the browser, and anyone could use it for anything. The
@@ -266,9 +316,22 @@ our checks or the tutor drop.
 Half the price, and these tasks (summarise, ask questions about a document) are
 well within its ability. The model is one constant if that ever changes.
 
-**Why doesn't the AI work on the live site?**
+**Why doesn't Claude run on the live site?**
 It needs a paid Anthropic API key, and I chose not to spend on one for the
 thesis. The app was built for that case: it says the AI isn't set up and
-everything else keeps working. The logic around the model (who may ask, the
-hourly limit, checking the answer's shape, labels, reports) is tested without it;
-switching it on is one setting.
+everything else keeps working. To run the feature for real, I added Google's
+Gemini, which has a free tier, behind the same function; switching is one
+setting.
+
+**Why two models? Isn't that more to maintain?**
+The second model is about 80 lines in one file. Everything that matters (who may
+ask, how often, checking the PDF and the answer) is shared. It shows the rules
+don't depend on one company's model.
+
+**Do you trust Gemini's JSON?**
+No more than Claude's. Both are asked for a fixed shape, and our server checks
+the answer against the same Zod schema before anything is saved or shown.
+
+**Isn't sending PDFs to a free service a privacy problem?**
+Yes, which is why the free tier is used only with test PDFs. With real students
+you would use a paid key, where the provider does not train on the data.

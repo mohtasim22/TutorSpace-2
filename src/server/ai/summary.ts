@@ -2,11 +2,11 @@ import "server-only";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { materialAccess, NOT_CONFIGURED, NOT_FOR_ADMIN } from "@/server/ai/access";
-import { AiError, aiConfigured, askClaude } from "@/server/ai/client";
-import { pdfForClaude } from "@/server/ai/pdf";
+import { AiError, aiConfigured, askAi } from "@/server/ai/client";
+import { readPdf } from "@/server/ai/pdf";
 
-// The summary Claude writes. Lengths are asked for in the prompt and checked again when read.
-const claudeSummary = z.object({
+// The summary the AI writes. Lengths are asked for in the prompt and checked again when read.
+const aiSummary = z.object({
   overview: z.string().describe("Three to five sentences on what the material covers and why it matters."),
   key_points: z.array(z.string()).describe("The main points a student should take away, one sentence each, 4 to 8."),
   key_terms: z
@@ -14,7 +14,7 @@ const claudeSummary = z.object({
     .describe("Terms the material itself introduces or defines, with a one-line meaning each; at most 10."),
 });
 
-// What is stored on the material and shown. Anything Claude returns beyond the limits is cut.
+// What is stored on the material and shown. Anything the AI returns beyond the limits is cut.
 export const storedSummary = z.object({
   overview: z.string().min(1).max(3000),
   keyPoints: z.array(z.string().min(1).max(600)).min(1).max(8),
@@ -22,7 +22,7 @@ export const storedSummary = z.object({
 });
 export type Summary = z.infer<typeof storedSummary>;
 
-export function toStoredSummary(answer: z.infer<typeof claudeSummary>): Summary | null {
+export function toStoredSummary(answer: z.infer<typeof aiSummary>): Summary | null {
   const parsed = storedSummary.safeParse({
     overview: answer.overview.trim(),
     keyPoints: answer.key_points.map((p) => p.trim()).filter(Boolean).slice(0, 8),
@@ -72,7 +72,7 @@ export type SummaryResult = { ok: true; summary: Summary } | { ok: false; messag
 // time" claim → the work.
 //
 // The claim is one UPDATE that only succeeds if nobody else started recently. Thirty students
-// opening a new PDF at once start ONE request to Claude; the others are told it's being made.
+// opening a new PDF at once start ONE request to the AI; the others are told it's being made.
 export async function makeSummary(materialId: string, options: { regenerate?: boolean } = {}, now = new Date()): Promise<SummaryResult> {
   const allowed = await materialAccess(materialId);
   if (!allowed.ok) return allowed;
@@ -93,16 +93,16 @@ export async function makeSummary(materialId: string, options: { regenerate?: bo
 
   try {
     await db.aiUsage.create({ data: { userId: allowed.access.user.id, kind: "SUMMARY", createdAt: now }, select: { id: true } });
-    const document = await pdfForClaude(allowed.material.fileUrl, allowed.material.title);
-    const answer = await askClaude({
-      schema: claudeSummary,
+    const pdf = await readPdf(allowed.material.fileUrl, allowed.material.title);
+    const answer = await askAi({
+      schema: aiSummary,
       system: SYSTEM,
-      document,
+      pdf,
       request: `Summarise this material ("${allowed.material.title}", from the course "${allowed.access.course.title}").`,
       maxTokens: 8000,
     });
     const summary = toStoredSummary(answer);
-    if (!summary) throw new AiError("Claude's summary didn't come out right. Try again.");
+    if (!summary) throw new AiError("The AI's summary didn't come out right. Try again.");
     await db.material.update({ where: { id: materialId }, data: { summary, summaryAt: new Date() }, select: { id: true } });
     return { ok: true, summary };
   } catch (error) {
