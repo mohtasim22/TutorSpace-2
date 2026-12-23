@@ -55,8 +55,8 @@ export default function AboutPage() {
           The project
         </h2>
         <p className="text-muted-foreground">
-          TutorSpace is an MEng thesis project at Brac University. This second version rebuilds the first one as a single
-          app around one idea: each class is one record, and one check on the server decides who may enter it.
+          TutorSpace is an MEng thesis project at Brac University, built as a single app
+          around one idea: each class is one record, and one check on the server decides who may enter it.
         </p>
       </section>
 

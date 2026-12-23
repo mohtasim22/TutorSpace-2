@@ -2,7 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* TutorSpace 2.0 · "Chalkboard". One dark theme, so there is no .dark block. */
+/* TutorSpace · "Chalkboard". One dark theme, so there is no .dark block. */
 
 @theme inline {
   --font-sans: var(--font-hanken);

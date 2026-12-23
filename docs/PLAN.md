@@ -1,8 +1,7 @@
-# TutorSpace 2.0 — working plan
+# TutorSpace — working plan
 
-Online tutoring platform for Bangladesh, rebuilt as **one Next.js app** for the
-MEng thesis defence (Brac University). Version 1 (Express API + Next.js client)
-is finished, approved and still live; this repo is version 2.
+Online tutoring platform for Bangladesh, built as **one Next.js app** for the
+MEng thesis defence (Brac University).
 
 Work through the milestones in order. There are no fixed dates. Each milestone
 must leave the app working and deployed. The design rules are in
@@ -10,7 +9,7 @@ must leave the app working and deployed. The design rules are in
 [`README.md`](README.md).
 
 **Contents:** 1 Status · 2 Goal and main idea · 3 Product rules · 4 How it is
-built · 5 Data model compared with v1 · 6 Milestones · 7 How we work ·
+built · 5 Data model · 6 Milestones · 7 How we work ·
 8 Copying code from Claude chat
 
 ---
@@ -81,8 +80,8 @@ built · 5 Data model compared with v1 · 6 Milestones · 7 How we work ·
 
 ## 2. Goal and main idea
 
-Rebuild TutorSpace as one Next.js app with the **Chalkboard** design, and keep
-the thesis contribution:
+Build TutorSpace as one Next.js app with the **Chalkboard** design, around the
+thesis contribution:
 
 **One record per class, one access check.** Each class (a `ClassSlot`) is one
 record. Its video room, whiteboard, bookings, payments and saved notes are all
@@ -247,41 +246,39 @@ with `import "server-only"`.
 Every Vercel build runs the migrations first (`vercel-build`:
 `prisma migrate deploy && next build`).
 
-**Setup compared with v1**
+**Setup**
 
-| Item | v2 |
+| Item | Choice |
 |---|---|
-| Folder | `E:\LEVEL-2\tutorspace-2` (v1 stays at `E:\LEVEL-2\TutorSpace`, live and unchanged) |
 | GitHub | `mohtasim22/TutorSpace-2` |
-| Database | new Neon database (Singapore) |
+| Database | Neon (Singapore) |
 | Hosting | one Vercel project: https://tutor-space-gules.vercel.app |
-| Payments | SSLCommerz sandbox store (new; replaces v1's Stripe), BDT |
-| Services | same accounts: Daily, tldraw (licence key), Cloudinary, Anthropic, cron-job.org (new job), Google login (new redirect URL) |
+| Payments | SSLCommerz sandbox store, BDT |
+| Services | Daily, tldraw (licence key), Cloudinary, Anthropic, cron-job.org, Google login |
 
-## 5. Data model compared with v1
+## 5. Data model
 
-- **ClassSlot:** keeps `capacity` (the room limit). Removed: `session_type`,
-  `meeting_link`.
-- **Booking:** adds `hold_expires_at`. States `HELD → CONFIRMED → COMPLETED`, or
-  `CANCELLED` / `EXPIRED`. Keeps cancelled time and price. Payment fields are
+- **ClassSlot:** `capacity` is the room limit. There is no session type (a
+  one-to-one class is a room of 1) and no meeting link.
+- **Booking:** `hold_expires_at` ends the seat hold. States `HELD → CONFIRMED → COMPLETED`, or
+  `CANCELLED` / `EXPIRED`. Stores the cancelled time and price. Payment fields are
   SSLCommerz ones: `tran_id`, `val_id`, `bank_tran_id`, `refund_trans_id`,
   `refund_ref_id` and a refund status (processing / refunded).
-- **Carried over:** users, tutor profiles, courses, materials (with stored AI
+- **Also:** users, tutor profiles, courses, materials (with stored AI
   summary), homework and submissions, announcements, notifications, reviews (one
   per booking), practice quizzes (student's private or tutor's published).
-- **New:** quiz problem reports (a student reports a wrong question → the tutor
+- **Quiz problem reports** (a student reports a wrong question → the tutor
   sees it).
 
-**v1 weak points fixed in v2**
+**Problems the design prevents**
 
-| v1 | v2 |
+| Problem | How it is prevented |
 |---|---|
-| Two students could take the last seat at the same moment | Seat check + booking in one locked transaction |
-| A late payment message could undo a refund | Confirm only moves HELD → CONFIRMED, and only after the Validation API says the payment is valid |
-| Backend deployed as a committed bundle | Gone: one Next.js app built by Vercel |
-| No automated tests | A test for every rule, run on every push |
-| Whiteboard protected only by a secret room name | Room id handed out only after the access check; own sync server with real login in M8 |
-| Unchecked AI quiz questions | "Report a problem" notifies the tutor |
+| Two students take the last seat at the same moment | Seat check + booking in one locked transaction |
+| A late payment message undoes a refund | Confirm only moves HELD → CONFIRMED, and only after the Validation API says the payment is valid |
+| A rule breaks without anyone noticing | A test for every rule, run on every push |
+| Someone guesses a whiteboard's room | Room id is a keyed hash, handed out only after the access check |
+| A wrong AI quiz question | "Report a problem" notifies the tutor |
 
 ## 6. Milestones
 
@@ -330,7 +327,7 @@ dashboard.
 | Topic | Decision |
 |---|---|
 | Tables | `TutorProfile` (status PENDING / APPROVED / REJECTED, review note), `Course` (ACTIVE / ARCHIVED), `ClassSlot` (`startsAt`, `endsAt` in UTC, `capacity`, `priceBdt`) |
-| Dropped from v1 | `hourly_rate` (the price is on each class), `date` (`startsAt` holds it), `session_type`, `meeting_link` |
+| Left out on purpose | an hourly rate (the price is on each class), a separate date (`startsAt` holds it), a session type, a meeting link |
 | Approval | Only APPROVED tutors create classes or appear in search |
 | Subjects | A fixed list in code, so filters are reliable |
 | Limits | Class length 15 min to 4 h; room limit 1 to 50; price ৳10 to ৳50,000, whole taka |
@@ -525,7 +522,7 @@ Plan approved 2026-12-13. One stage, built and checked locally before it went in
 
 ### Site pages (between M7 and M8)
 
-Plan approved 2026-12-14: bring back the pages version 1 had, in the Chalkboard design.
+Plan approved 2026-12-14: add the public pages and dashboards, in the Chalkboard design.
 
 - [x] Public: home page from the D1 mockup, `/classes`, `/about`, footer, 404 and error pages
 - [x] Student: home dashboard, `/student/schedule`, `/student/courses`
@@ -552,26 +549,26 @@ has it) and the fix (our own sync server checking a signed pass) as future work.
 
 ### M9 — Report & defence
 
-- [ ] Update report Chapters 3–6 (one app, room limit, seat hold, SSLCommerz, tests)
-- [ ] Redraw the four diagrams
-- [ ] v1-vs-v2 evidence: number of rule tests, seat-race result, page speed (collected from M1 onwards)
+- [ ] Write the report (one app, room limit, seat hold, SSLCommerz, tests)
+- [ ] Draw the diagrams
+- [ ] Evidence: number of rule tests, seat-race result, page speed (collected from M1 onwards)
 - [ ] State the limits: tutor payouts are future work; refunds need a fixed IP to go live
 - [ ] Update the defence page
-- [ ] Re-run Turnitin
-- [ ] Hand report v2 to the supervisor
+- [ ] Run Turnitin
+- [ ] Hand the report to the supervisor
 
 **Decisions (2026-12-18)**
 
 | Topic | Decision |
 |---|---|
 | Report source | A local folder, kept out of this public repo until Turnitin is done |
-| When | The rewrite waited for the SSLCommerz sandbox; it is back and the M3b, M4 and M5 gates passed on 2026-12-23, so it can start |
+| When | The report waited for the SSLCommerz sandbox; it is back and the M3b, M4 and M5 gates passed on 2026-12-23, so it can start |
 | User study | Yes, 5–10 people, anonymous, with the supervisor's OK on ethics |
 | Turnitin and slides | Done by one week before the defence (24 January 2027) |
 | AI tools | No Anthropic API key (cost). Gemini free tier added as a second model for the live check and the user study, test PDFs only |
 | Submission date | December 2026 (to be confirmed) |
 
-**Done when:** report v2 is ready for the supervisor.
+**Done when:** the report is ready for the supervisor.
 
 ## 7. How we work
 
@@ -582,7 +579,7 @@ has it) and the fix (our own sync server checking a signed pass) as future work.
   deployed, and a plain-language defence briefing.
 - **Design:** every screen follows Chalkboard ([`DESIGN.md`](DESIGN.md)).
   Where a mockup and a written rule disagree, **the rule wins**. Older mockups
-  still show "group", "Waiting" and pay-after-booking; v2 has none of these.
+  still show "group", "Waiting" and pay-after-booking; the app has none of these.
 - **Time:** store every time in UTC; show every time in Bangladesh time
   (Asia/Dhaka). The 24-hour refund rule, the class lock and the join window are
   all tested against this.
@@ -599,7 +596,8 @@ has it) and the fix (our own sync server checking a signed pass) as future work.
 - Sign-up allows only STUDENT or TUTOR; ADMIN is made by the seed script.
   Nobody changes their own role or status through the login API.
 - Better Auth: the OAuth state cookie has its **own name**; no `oAuthProxy`
-  plugin. (In v1 the shared name logged people out after Google sign-in.)
+  plugin. (Sharing the session cookie's name would log people out after Google
+  sign-in.)
 - The cron route checks a secret bearer token.
 - The payment routes trust only the Validation API's answer, never the posted
   fields. The SSLCommerz store password is a server secret.

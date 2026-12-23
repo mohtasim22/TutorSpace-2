@@ -5,19 +5,17 @@ explained the first time they appear.
 
 **In one line:** the public site now looks like the Chalkboard mockup (a real home
 page, a list of every class, an About page, a footer, and friendly "not found" and
-"something went wrong" pages), and each kind of user has the pages version 1 had
-and version 2 was missing: home dashboards, a weekly schedule, "My courses",
+"something went wrong" pages), and each kind of user has the pages that
+were still missing: home dashboards, a weekly schedule, "My courses",
 earnings, reviews, and an admin list of all bookings. No database change was
 needed: every page reads what is already stored.
 
 ## 1. Why these pages
 
-Version 1 had a landing page, an About page, a calendar, earnings and review pages
-for tutors, a materials page for students and an admin bookings list. Version 2
-rebuilt the rules first (booking, payments, the live class, coursework, AI), so the
-screens around them were thin. This work brings them back, in the Chalkboard design:
+The rules were built first (booking, payments, the live class, coursework, AI), so
+the screens around them were thin. This work adds them, in the Chalkboard design:
 
-| v1 page | v2 page |
+| Page | Where, and what it shows |
 |---|---|
 | Landing | `/` home page (hero, "Coming up on the board", three steps, features, best-rated tutors, subjects, "Teach on TutorSpace") |
 | Browse sessions | `/classes`: every class still to come, search by topic or tutor, filter by subject and "today / this week" |
@@ -27,10 +25,10 @@ screens around them were thin. This work brings them back, in the Chalkboard des
 | Tutor earnings | `/tutor/earnings` |
 | Tutor reviews | `/tutor/reviews` |
 | Admin bookings | `/admin/bookings` |
-| (none) | Chalkboard 404 and error pages; a footer on public pages |
+| Errors and footer | Chalkboard 404 and error pages; a footer on public pages |
 
-Pages that v1 had but v2 keeps inside the course space (announcements, homework,
-the tutor's list of who booked) were not copied out again: one place for each thing.
+Announcements, homework and the tutor's list of who booked stay inside the course
+space and were not given pages of their own: one place for each thing.
 
 ## 2. The home dashboards (student and tutor)
 

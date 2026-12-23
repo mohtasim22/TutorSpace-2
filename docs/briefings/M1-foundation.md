@@ -11,10 +11,11 @@ bookings and payments come in M2 and later.
 
 ---
 
-## 1. One app instead of two
+## 1. One app, not two
 
-Version 1 was two programs: an Express API and a separate Next.js website. They
-talked over HTTP and were deployed separately. Version 2 is **one Next.js 16 app**.
+A common way to build a site like this is two programs: an API and a separate
+website that talk over HTTP and are deployed separately. TutorSpace is **one
+Next.js 16 app**.
 
 - Pages and the server code they call live in the same project. A page calls a
   server function directly instead of sending a web request to another program.
@@ -85,9 +86,9 @@ screen.
   `role_not_allowed`. This was tested on the live site.
 - Nobody can change their own role or account status through the login system.
   A second hook removes those fields from every self-service update.
-- **The v1 bug fixed:** in v1, the cookie used during Google sign-in had the same
-  name as the session cookie, so signing in with Google could log the person
-  out. In v2 it has its own name.
+- **A cookie with its own name:** if the cookie used during Google sign-in had the
+  same name as the session cookie, signing in with Google could log the person
+  out. So it has its own name.
 
 ### Continue with Google (Stage 4b)
 - Google never creates an account by itself. Only the sign-up page can, because
@@ -226,7 +227,7 @@ variables, never in the code, in git or in the browser.
 - Migrations are tried on a separate test database first.
 - The live checks were done by hand at the M1 gate.
 
-**"Why one app instead of v1's two?"**
+**"Why one app instead of a separate API and website?"**
 One place for every rule and one deploy, with no API in between that could
 disagree with the website. It is the base for the thesis idea: one record per
 class and one access check.

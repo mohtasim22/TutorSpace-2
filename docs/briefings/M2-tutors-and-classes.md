@@ -26,10 +26,10 @@ come in M3a.
 - **Nothing is deleted by accident.** Deleting a tutor or a course is
   *restricted* while classes point at it, so classes (and, later, their
   payments) can never vanish as a side effect.
-- **Dropped from v1:** `session_type` (a one-to-one class is just a room of 1),
-  `meeting_link` (the video room comes from the class itself in M4),
-  `hourly_rate` (the price is on each class) and a separate `date` column
-  (`startsAt` holds it).
+- **Left out on purpose:** a session type (a one-to-one class is just a room of 1),
+  a meeting link (the video room comes from the class itself in M4), an hourly
+  rate (the price is on each class) and a separate date column (`startsAt` holds
+  it).
 - **Subjects** are a fixed list in the code, so the search filter is reliable:
   no "Physics" vs "physics" vs "Phy".
 
@@ -190,7 +190,7 @@ Another tutor's id matches nothing, so nothing changes.
 They are the record of what happened. From M3a they hold bookings and payments,
 and a payment record must never disappear.
 
-**"Why is there no one-to-one / group setting like v1?"**
+**"Why is there no one-to-one / group setting?"**
 A one-to-one class is a room of 1. One number covers both, and the booking rule
 ("full when seats taken = room limit") is the same for every class.
 

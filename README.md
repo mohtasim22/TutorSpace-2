@@ -1,4 +1,4 @@
-# TutorSpace 2.0
+# TutorSpace
 
 An online tutoring platform for Bangladesh. A tutor creates a class and sets how
 many seats it has; a student books a seat, pays in taka through SSLCommerz (card,
@@ -6,8 +6,8 @@ bKash, Nagad, Rocket), and joins the live class, with video and a shared
 whiteboard on one screen. Notes, homework and practice quizzes stay with the
 course afterwards.
 
-This is version 2 of an MEng thesis project at Brac University, rebuilt as one
-Next.js app. The main idea: **one record per class, one access check**. Every
+This is an MEng thesis project at Brac University, built as one Next.js app. The
+main idea: **one record per class, one access check**. Every
 class is one record that its bookings, payments, video room, whiteboard and notes
 belong to, and one server function decides who may enter the live class.
 

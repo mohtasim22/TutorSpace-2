@@ -52,8 +52,7 @@ Every refund, wherever it starts, runs through **one function**
 
 For a cancel, the booking is only marked cancelled **after** SSLCommerz has
 answered. If SSLCommerz clearly says no, the booking stays as it was: the student
-keeps their seat and can try again. This order comes from v1, where it was the
-same (with Stripe).
+keeps their seat and can try again.
 
 ## 4. A finding from the sandbox that shaped the design (worth telling)
 
@@ -257,7 +256,7 @@ refund is claimed, a refund that was accepted is only ever checked, and an
 unclear one waits for a person. The real-database test fires four cancels at once
 and SSLCommerz is asked once.
 
-**Can a late IPN undo a cancellation (the v1 bug)?** No: the confirm function
+**Can a late IPN undo a cancellation?** No: the confirm function
 only moves a held or expired booking to confirmed. For a cancelled one it records
 "paid, no seat" and refunds the money.
 

@@ -12,8 +12,7 @@ and the tutor can save the board into the course's notes.
 The thesis idea is **one record per class, one access check**. M4 is where that
 pays off: a class (`ClassSlot`) now has a video room, a whiteboard and saved
 notes, and **one server function decides who may enter**. The video and the
-whiteboard both ask it, so they can never disagree (in v1 they did: the video had
-its own check and the whiteboard had none).
+whiteboard both ask it, so they can never disagree.
 
 ## 2. Who may enter, and when
 

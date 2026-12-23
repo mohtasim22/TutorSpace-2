@@ -1,4 +1,4 @@
-# TutorSpace 2.0 — docs
+# TutorSpace — docs
 
 | Doc | What it is for |
 |---|---|
@@ -11,7 +11,7 @@
 | What | Link |
 |---|---|
 | Progress checklist (tick steps, see the progress bar) | [TutorSpace Walkthrough](https://claude.ai/artifact/BjkWpW1EjkBRHQiawbf2pj) |
-| Project Hub (plan, rules, diagrams in one page) | [TutorSpace 2.0 — Project Hub](https://claude.ai/artifact/BCv2x2hfRnK8dEFMNAAi79) |
+| Project Hub (plan, rules, diagrams in one page) | [Project Hub](https://claude.ai/artifact/BCv2x2hfRnK8dEFMNAAi79) |
 | Screen mockups | [Design canvas](https://claude.ai/artifact/UJqjjWHzm9nxuaMH6i9gXU), page "D1 · Chalkboard" |
 | Live site | https://tutor-space-gules.vercel.app |
 | Code | https://github.com/mohtasim22/TutorSpace-2 |

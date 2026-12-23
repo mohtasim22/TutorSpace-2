@@ -21,7 +21,7 @@ is real.
 
 - **Booking states:** `HELD` (seat kept for 15 minutes while paying) →
   `CONFIRMED` (paid) → `COMPLETED` (class over). Or `CANCELLED` / `EXPIRED`,
-  which free the seat. There is no "waiting for the tutor" state: in v2 a paid
+  which free the seat. There is no "waiting for the tutor" state: a paid
   seat is a confirmed seat.
 - **The price is copied onto the booking** when the student books. If the
   tutor changes the class price later, a student who already booked still
@@ -66,7 +66,7 @@ good one accepted.
 
 - **The problem (a "race"):** two students press Book at the same moment for
   the last seat. Both count "1 seat left", both book, and the room is
-  over-full. Version 1 had this bug.
+  over-full.
 - **The fix:** before counting, the server **locks the class row** inside a
   *transaction* (a group of database steps that happen all together or not at
   all). The lock is `SELECT … FOR UPDATE`: the second request has to wait until
@@ -209,7 +209,7 @@ good one accepted.
   `test` branch (never live data), on every push. It makes a 3-seat class and
   10 students, and all 10 ask for a seat **at the same moment**. Exactly 3 get
   one and 7 are told "full". **With the lock removed on purpose, all 10 got a
-  seat**: the overbooking bug of v1. So the test proves the lock is what
+  seat**: the overbooking bug. So the test proves the lock is what
   prevents it. The test removes everything it made.
 - **3c–3e:** the gateway client sends the right fields, refuses a page address
   that isn't SSLCommerz, removes double quotes, and treats every unclear answer as

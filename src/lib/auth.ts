@@ -117,7 +117,7 @@ export const auth = betterAuth({
         backgroundTasks: { handler: (task) => after(task) },
         cookiePrefix: "tutorspace",
         cookies: {
-            // Own name for the OAuth state cookie (v1 bug: sharing the session cookie's name logged people out).
+            // Own name for the OAuth state cookie (sharing the session cookie's name would log people out).
             oauth_state: { name: "tutorspace.oauth_state" },
         },
     },

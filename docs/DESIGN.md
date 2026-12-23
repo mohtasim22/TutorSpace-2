@@ -1,4 +1,4 @@
-# TutorSpace 2.0 — Design: Chalkboard
+# TutorSpace — Design: Chalkboard
 
 Every screen uses **Chalkboard**: a dark green board, chalk-white text, solid
 blocks with no outlines, and **one yellow main action per screen**. The live

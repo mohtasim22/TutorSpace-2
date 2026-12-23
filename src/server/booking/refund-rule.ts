@@ -14,7 +14,7 @@ export function timeChanged(
   );
 }
 
-// The refund rule (kept from v1): a student who cancels 24 hours or more before the start gets
+// The refund rule: a student who cancels 24 hours or more before the start gets
 // all the money back; later than that, nothing. When the tutor or an admin cancels, the
 // student always gets it all back: it wasn't their choice. The same goes for a student who
 // cancels because the tutor changed the time (`changed`, see timeChanged), however late.
