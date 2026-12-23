@@ -198,6 +198,27 @@ shows "N payments need checking" when there are any.
   secret and checked two refunds with it; an admin closed an unclear refund and
   the student saw "Refunded".
 
+### The live gate (passed 2026-12-23)
+
+Run on the live site with throwaway accounts and real sandbox payments, after the
+SSLCommerz sandbox came back from maintenance:
+
+| Check | Result |
+|---|---|
+| A student pays, then cancels 2 days before | Told "৳500 back in full" first; SSLCommerz accepted the refund asked by the live server; My classes shows "Refund processing" |
+| The tutor cancels a student's paid seat | Full refund accepted, whatever the time |
+| A student pays, then cancels 20 hours before | Told "No refund" before confirming; cancelled, no money returned |
+| Seats | The class went back to "3 of 3 left" |
+| The cron | 401 with no secret and with a wrong one |
+
+One payment in the first run didn't go through because the test script typed the
+card number before SSLCommerz's page was ready. That was the script, not the app:
+the seat stayed unpaid, as it should. The script was fixed and that part repeated.
+
+Not proven by this gate: the last step to "Refunded" (the sandbox leaves refunds at
+"processing"; our tests cover the step) and the arrival of the refund email (the
+test accounts use made-up addresses).
+
 ### A problem the race test found (worth telling)
 
 The first time the four-cancels test ran on GitHub's test machine (in the USA,

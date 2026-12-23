@@ -35,15 +35,17 @@ built · 5 Data model compared with v1 · 6 Milestones · 7 How we work ·
   including three real-database race tests. The live gate proved the IPN reaches
   the live site, and a payment SSLCommerz flagged as risky was held back, not
   confirmed. Briefing: [M3a-booking-and-payment](briefings/M3a-booking-and-payment.md).
-- **Waiting:** M3b · Cancel, refunds & late payments (plan approved 2026-12-08):
-  built and checked against the SSLCommerz sandbox; the cron is set up on the
-  live site (401 without the secret, 200 from cron-job.org). The rest of its
-  live gate waits for the SSLCommerz sandbox, which stopped answering on
-  2026-12-11. Briefing: [M3b-refunds](briefings/M3b-refunds.md).
+- **Done:** M3b · Cancel, refunds & late payments (gate passed 2026-12-23):
+  cancel with the refund shown first, refunds asked at SSLCommerz before the
+  database changes, late payments, the cron (401 without the secret, 200 from
+  cron-job.org) and the admin's Payments to check. The live gate waited for the
+  SSLCommerz sandbox (down 2026-12-11 to 2026-12-23), then passed: full refunds
+  for a student and a tutor cancel, no refund within 24 hours, seats freed.
+  Briefing: [M3b-refunds](briefings/M3b-refunds.md).
 - **Waiting:** M4 · Live class (plan approved 2026-12-11): built, checked
   locally with a real Daily room, the tldraw board and Cloudinary, and deployed;
   the service keys are on Vercel and work on the live site (video, board, licence).
-  Its live gate needs a paid student, so it waits for the SSLCommerz sandbox too.
+  Its live gate is next (the SSLCommerz sandbox is back since 2026-12-23).
   Briefing: [M4-live-class](briefings/M4-live-class.md).
 - **Waiting:** M5 · Coursework (plan approved 2026-12-12): the course space (PDF
   notes, homework, announcements), notifications and reviews; 290 tests
@@ -377,7 +379,7 @@ Plan approved 2026-12-08. One stage, built and checked in the sandbox before it 
 - [x] Late payments: confirm if a seat is free, otherwise refund and notify
 - [x] Sandbox check: is a reused `refund_trans_id` rejected? **No** (accepted again with a new `refund_ref_id`), so unclear refunds go to an admin
 - [x] Rule tests: 24 h boundary, IPN on a cancelled booking, retries never refund twice
-- [ ] M3b gate passed and defence briefing written
+- [x] M3b gate passed and defence briefing written (2026-12-23)
 
 **Decisions (approved 2026-12-08)**
 
