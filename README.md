@@ -64,9 +64,10 @@ The summaries and quizzes go through one function, `askAi` in
   depending on the PDF's length.
 - **Gemini** (free, for testing): set `AI_PROVIDER=gemini` and `GEMINI_API_KEY`
   (a free key from Google AI Studio, aistudio.google.com → Get API key). The
-  model is `gemini-flash-latest`; `GEMINI_MODEL` may name a fixed one. On the
-  free tier Google may use what is sent to improve its products, so use test
-  PDFs only, and the free daily limits are small.
+  app tries three of Google's fast models in turn, because the free service is
+  often busy; `GEMINI_MODEL` may name one to try first. On the free tier Google
+  may use what is sent to improve its products, so use test PDFs only, and the
+  free daily limits are small.
 
 Whichever model answers, the rules around it are the same: the access check, the
 hourly limit (10 quizzes per person), the PDF checks (our Cloudinary, a real PDF,

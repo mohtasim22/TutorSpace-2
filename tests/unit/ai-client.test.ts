@@ -32,7 +32,7 @@ vi.mock("@google/genai", async (importOriginal) => {
 
 import Anthropic from "@anthropic-ai/sdk";
 import { ApiError } from "@google/genai";
-import { AI_MODEL, AiError, aiConfigured, aiKeyName, aiProvider, askAi, GEMINI_MODEL, jsonSchemaFor } from "@/server/ai/client";
+import { AI_MODEL, AiError, aiConfigured, aiKeyName, aiProvider, askAi, GEMINI_MODELS, jsonSchemaFor } from "@/server/ai/client";
 
 const schema = z.object({ answer: z.string() });
 const pdf = { base64: "JVBERi0=", title: "Chapter 3" };
@@ -162,7 +162,7 @@ describe("askAi with Gemini", () => {
     expect(sdk.parse).not.toHaveBeenCalled();
     const request = sdk.generate.mock.calls[0][0];
     expect(request).toEqual({
-      model: GEMINI_MODEL,
+      model: GEMINI_MODELS[0],
       contents: [
         {
           role: "user",
@@ -183,10 +183,47 @@ describe("askAi with Gemini", () => {
     });
   });
 
-  it("GEMINI_MODEL may name a fixed model", async () => {
+  const asked = () => sdk.generate.mock.calls.map((call) => call[0].model);
+  const fails = (status: number) => new ApiError({ message: "no", status });
+
+  it("GEMINI_MODEL may name a model to try first; the others still follow, each once", async () => {
     vi.stubEnv("GEMINI_MODEL", "gemini-3.8-flash");
     await ask();
-    expect(sdk.generate.mock.calls[0][0].model).toBe("gemini-3.8-flash");
+    expect(asked()).toEqual(["gemini-3.8-flash"]);
+
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    sdk.generate.mockReset();
+    sdk.generate.mockRejectedValue(fails(503));
+    vi.stubEnv("GEMINI_MODEL", GEMINI_MODELS[1]);
+    await expect(ask()).rejects.toThrow(AiError);
+    expect(asked()).toEqual([GEMINI_MODELS[1], GEMINI_MODELS[0], GEMINI_MODELS[2]]);
+  });
+
+  it("when a model is busy, too slow or gone, the next one is asked the same thing", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const timeout = Object.assign(new Error("timed out"), { name: "AbortError" });
+    for (const problem of [fails(503), fails(429), fails(404), fails(504), timeout]) {
+      sdk.generate.mockClear();
+      sdk.generate.mockRejectedValueOnce(problem);
+      await expect(ask()).resolves.toEqual({ answer: "ok" });
+      expect(asked()).toEqual(GEMINI_MODELS.slice(0, 2));
+      const [first, second] = sdk.generate.mock.calls.map((call) => call[0]);
+      expect(second).toEqual({ ...first, model: GEMINI_MODELS[1] });
+    }
+  });
+
+  it("a refused key, a bad PDF or a refusal to answer is not tried on the other models", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const status of [400, 401, 403]) {
+      sdk.generate.mockClear();
+      sdk.generate.mockRejectedValueOnce(fails(status));
+      await expect(ask()).rejects.toThrow(AiError);
+      expect(asked()).toHaveLength(1);
+    }
+    sdk.generate.mockClear();
+    sdk.generate.mockResolvedValueOnce(geminiAnswer('{"answer":"ok"}', "SAFETY"));
+    await expect(ask()).rejects.toThrow("The AI declined to work on this PDF.");
+    expect(asked()).toHaveLength(1);
   });
 
   it("the answer is still checked with Zod: a wrong shape or broken JSON is refused", async () => {
@@ -211,10 +248,13 @@ describe("askAi with Gemini", () => {
   });
 
   it("turns the API's errors into the same messages as Claude's", async () => {
-    sdk.generate.mockRejectedValueOnce(new ApiError({ message: "quota", status: 429 }));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    // Every model fails: "busy" if any of them was, otherwise "couldn't be reached".
+    sdk.generate.mockRejectedValueOnce(fails(429)).mockRejectedValueOnce(fails(500)).mockRejectedValueOnce(fails(504));
+    await expect(ask()).rejects.toThrow("The AI is busy right now. Try again in a minute.");
+    sdk.generate.mockRejectedValueOnce(fails(504)).mockRejectedValueOnce(fails(404)).mockRejectedValueOnce(fails(503));
     await expect(ask()).rejects.toThrow("The AI is busy right now. Try again in a minute.");
 
-    vi.spyOn(console, "error").mockImplementation(() => {});
     sdk.generate.mockRejectedValueOnce(new ApiError({ message: "bad pdf", status: 400 }));
     await expect(ask()).rejects.toThrow("The AI couldn't read this PDF. Check that it opens and isn't password-protected.");
 
@@ -224,12 +264,9 @@ describe("askAi with Gemini", () => {
     );
     await expect(ask()).rejects.toThrow("The AI study tools aren't set up correctly on this server. Tell an admin.");
 
-    sdk.generate.mockRejectedValueOnce(new ApiError({ message: "unavailable", status: 503 }));
-    await expect(ask()).rejects.toThrow("The AI couldn't be reached. Try again in a minute.");
-
     const timeout = new Error("timed out");
     timeout.name = "AbortError";
-    sdk.generate.mockRejectedValueOnce(timeout);
+    sdk.generate.mockRejectedValueOnce(timeout).mockRejectedValueOnce(fails(500)).mockRejectedValueOnce(fails(404));
     await expect(ask()).rejects.toThrow("The AI couldn't be reached. Try again in a minute.");
   });
 
@@ -238,11 +275,11 @@ describe("askAi with Gemini", () => {
     await expect(ask()).rejects.toThrow(TypeError);
   });
 
-  it("the client has one retry and a two-minute timeout, like Claude's", async () => {
+  it("uses v1beta, where the model names exist, with one try of a minute per model", async () => {
     await ask();
     expect(sdk.googleOptions.at(-1)).toMatchObject({
       apiKey: "google-key",
-      httpOptions: { timeout: 120_000, retryOptions: { attempts: 2 } },
+      httpOptions: { apiVersion: "v1beta", timeout: 60_000, retryOptions: { attempts: 1 } },
     });
   });
 });

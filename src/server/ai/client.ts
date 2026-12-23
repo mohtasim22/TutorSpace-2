@@ -17,9 +17,10 @@ import * as z from "zod/v4";
 // Claude Sonnet 5.5: half the price of Claude Opus 5.5 and strong enough for summaries and
 // quizzes. Change the model here, and only here.
 export const AI_MODEL = "claude-sonnet-5-5";
-// Google's "latest Flash" name: its fast model, the one the free tier covers. GEMINI_MODEL
-// may name a fixed version instead.
-export const GEMINI_MODEL = "gemini-flash-latest";
+// Google's fast models, which the free tier covers, best first. The free service is often busy
+// ("high demand"), so when one can't answer the next is tried. GEMINI_MODEL may name another
+// one to try before these.
+export const GEMINI_MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-3-flash-preview"];
 
 export type AiProvider = "claude" | "gemini";
 
@@ -128,12 +129,45 @@ export async function askClaude<T>(options: Ask<T>): Promise<T> {
 
 let googleClient: GoogleGenAI | null = null;
 function google(): GoogleGenAI {
-  // Same limits as Claude: one retry, two minutes each.
+  // - v1beta: the names above don't exist on the library's own default, v1 (404, seen on the
+  //   real API);
+  // - one try of a minute per model: three models stay inside the page's 300-second limit.
   googleClient ??= new GoogleGenAI({
     apiKey: process.env.GEMINI_API_KEY,
-    httpOptions: { timeout: 120_000, retryOptions: { attempts: 2 } },
+    httpOptions: { apiVersion: "v1beta", timeout: 60_000, retryOptions: { attempts: 1 } },
   });
   return googleClient;
+}
+
+function geminiModels(): string[] {
+  const chosen = process.env.GEMINI_MODEL?.trim();
+  return chosen ? [...new Set([chosen, ...GEMINI_MODELS])] : GEMINI_MODELS;
+}
+
+// What a failed request means: "busy" and "failed" are about that model at that moment (too
+// many requests, high demand, no answer in time, a name Google has retired), so another model
+// may still answer. A refused key or a bad PDF would fail the same way everywhere: it is
+// thrown at once. A bug of ours is never dressed up as an AI problem.
+function geminiFailure(error: unknown, model: string): "busy" | "failed" {
+  if (error instanceof ApiError) {
+    // Google answers a wrong key with 400 (reason API_KEY_INVALID), not 401.
+    if (error.status === 401 || error.status === 403 || error.message.includes("API_KEY_INVALID")) {
+      console.error("Gemini refused the API key", error.status);
+      throw new AiError(KEY_REFUSED);
+    }
+    if (error.status === 400) {
+      console.error("Gemini refused the request", error.status, error.message);
+      throw new AiError(UNREADABLE);
+    }
+    console.error("Gemini request failed", model, error.status);
+    return error.status === 429 || error.status === 503 ? "busy" : "failed";
+  }
+  // No answer in time, or no connection at all.
+  if (error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError" || error.message === "fetch failed")) {
+    console.error("Gemini request failed", model, error.name);
+    return "failed";
+  }
+  throw error;
 }
 
 // Why Gemini may stop that means "it won't answer this", not "try again".
@@ -154,48 +188,35 @@ export function jsonSchemaFor(schema: z.ZodType): Record<string, unknown> {
 }
 
 // - the PDF goes in as inline data, then the request;
+// - the models are asked one after another, until one answers;
 // - Gemini is asked for JSON in the schema's shape, and the answer is still checked with Zod
 //   here: a model's promise to follow a schema is not trusted on its own.
 export async function askGemini<T>(options: Ask<T>): Promise<T> {
   let response;
-  try {
-    response = await google().models.generateContent({
-      model: process.env.GEMINI_MODEL?.trim() || GEMINI_MODEL,
-      contents: [
-        {
-          role: "user",
-          parts: [{ inlineData: { mimeType: "application/pdf", data: options.pdf.base64 } }, { text: options.request }],
+  let busy = false;
+  for (const model of geminiModels()) {
+    try {
+      response = await google().models.generateContent({
+        model,
+        contents: [
+          {
+            role: "user",
+            parts: [{ inlineData: { mimeType: "application/pdf", data: options.pdf.base64 } }, { text: options.request }],
+          },
+        ],
+        config: {
+          systemInstruction: options.system,
+          maxOutputTokens: options.maxTokens,
+          responseMimeType: "application/json",
+          responseJsonSchema: jsonSchemaFor(options.schema),
         },
-      ],
-      config: {
-        systemInstruction: options.system,
-        maxOutputTokens: options.maxTokens,
-        responseMimeType: "application/json",
-        responseJsonSchema: jsonSchemaFor(options.schema),
-      },
-    });
-  } catch (error) {
-    if (error instanceof ApiError) {
-      if (error.status === 429) throw new AiError(BUSY);
-      // Google answers a wrong key with 400 (reason API_KEY_INVALID), not 401.
-      if (error.status === 401 || error.status === 403 || error.message.includes("API_KEY_INVALID")) {
-        console.error("Gemini refused the API key", error.status);
-        throw new AiError(KEY_REFUSED);
-      }
-      if (error.status === 400) {
-        console.error("Gemini refused the request", error.status, error.message);
-        throw new AiError(UNREADABLE);
-      }
-      console.error("Gemini request failed", error.status);
-      throw new AiError(UNREACHABLE);
+      });
+      break;
+    } catch (error) {
+      if (geminiFailure(error, model) === "busy") busy = true;
     }
-    // No answer in time, or no connection at all.
-    if (error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError" || error.message === "fetch failed")) {
-      console.error("Gemini request failed", error.name);
-      throw new AiError(UNREACHABLE);
-    }
-    throw error;
   }
+  if (!response) throw new AiError(busy ? BUSY : UNREACHABLE);
 
   const finish = response.candidates?.[0]?.finishReason;
   if (response.promptFeedback?.blockReason || (finish && GEMINI_DECLINED.has(finish))) throw new AiError(DECLINED);

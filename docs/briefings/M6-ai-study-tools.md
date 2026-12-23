@@ -251,14 +251,35 @@ How it fits (`src/server/ai/client.ts`):
   becomes "The AI's answer was incomplete. Try again."
 - **The same messages for the same problems:** a safety block ("declined"), an
   answer cut off by the length limit ("incomplete"), too many requests (busy),
-  a bad PDF, or no connection. One retry and a two-minute limit, like Claude.
+  a bad PDF, or no connection.
   A key the provider refuses gets its own message ("aren't set up correctly …
   Tell an admin"); Google answers a wrong key with a 400 that names
   `API_KEY_INVALID`, which was checked against the real API.
 - The messages on screen now say "the AI" instead of "Claude", since either
   model may answer.
-- Model: `gemini-flash-latest` (Google's fast model, the one the free tier
-  covers); `GEMINI_MODEL` can name a fixed version.
+- **Three models, one after another** (changed 2026-12-23): Google's fast models
+  `gemini-flash-latest`, `gemini-flash-lite-latest` and `gemini-3-flash-preview`.
+  The free service is often busy, so when one is busy, too slow or gone, the next is
+  asked the same thing, with up to a minute each. A refused key, a bad PDF or a
+  safety block stops at once, because another model would not change it.
+  `GEMINI_MODEL` can name a model to try first.
+
+### The first real answers (2026-12-23)
+
+The first test with a real key failed: "404, not found". Google's library uses
+version `v1` of its address, but these model names exist only on `v1beta`. Our unit
+tests could not see this, because they use a stand-in for Google. The student saw "The
+AI couldn't be reached. Try again in a minute.", never a crash. Lesson: a stand-in
+tests our rules, not the outside service, so one real call is always needed.
+
+After the fix, in the local app with a 3-page physics PDF written for the test:
+
+- a summary in 17 seconds and a quiz of 6 questions in 28 seconds, both in the
+  expected shape; all 6 answers were right and each explanation named its section;
+- the first model was busy both times, and the second once, so the next model
+  answered: without the list, both would have failed;
+- a line hidden in the PDF told the AI to write about football and use another
+  title. It was ignored: our instructions say the PDF is content, never instructions.
 
 Two things to say about the free tier:
 

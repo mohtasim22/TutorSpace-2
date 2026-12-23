@@ -61,7 +61,8 @@ built · 5 Data model compared with v1 · 6 Milestones · 7 How we work ·
   AI needs a paid `ANTHROPIC_API_KEY`; decided 2026-12-18 not to buy one, so the
   key is not set and the PDF page says the AI tools aren't set up. Google's
   Gemini (free tier) added the same day as a second option (`AI_PROVIDER=gemini`,
-  `GEMINI_API_KEY`); the M6 live gate runs with Gemini once that key is set.
+  `GEMINI_API_KEY`). It made a real summary and quiz in the local app on 2026-12-23;
+  the M6 live gate runs once the key is on Vercel.
   Briefing: [M6-ai-study-tools](briefings/M6-ai-study-tools.md).
 - **Done:** M7 · Reminders, admin, phone (gate passed 2026-12-13): class and
   homework reminders from the cron (each claimed once), bookings completed and
@@ -475,7 +476,8 @@ Plan approved 2026-12-12. One stage, built and checked locally before it went in
 - [x] "Report a problem" notifies the tutor
 - [x] Defence briefing written
 - [x] Gemini (free tier) added as a second model behind `askAi` (2026-12-18)
-- [ ] M6 live gate with Gemini (no Anthropic key: cost, decided 2026-12-18; waits for the Gemini key)
+- [x] First real summary and quiz with Gemini, in the local app (2026-12-23): fixed the model address (`v1beta`), and a busy model now falls through to the next
+- [ ] M6 live gate with Gemini (no Anthropic key: cost, decided 2026-12-18; waits for the key on Vercel)
 
 **Decisions (approved 2026-12-12)**
 
