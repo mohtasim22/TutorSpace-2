@@ -42,16 +42,16 @@ built · 5 Data model compared with v1 · 6 Milestones · 7 How we work ·
   SSLCommerz sandbox (down 2026-12-11 to 2026-12-23), then passed: full refunds
   for a student and a tutor cancel, no refund within 24 hours, seats freed.
   Briefing: [M3b-refunds](briefings/M3b-refunds.md).
-- **Waiting:** M4 · Live class (plan approved 2026-12-11): built, checked
-  locally with a real Daily room, the tldraw board and Cloudinary, and deployed;
-  the service keys are on Vercel and work on the live site (video, board, licence).
-  Its live gate is next (the SSLCommerz sandbox is back since 2026-12-23).
-  Briefing: [M4-live-class](briefings/M4-live-class.md).
-- **Waiting:** M5 · Coursework (plan approved 2026-12-12): the course space (PDF
-  notes, homework, announcements), notifications and reviews; 290 tests
-  (including a real-database race test for ratings), a local browser check
-  (26/26), deployed. Its live gate needs a paid student, so it waits for the
-  SSLCommerz sandbox. Briefing: [M5-coursework](briefings/M5-coursework.md).
+- **Done:** M4 · Live class (gate passed 2026-12-23): one access check for the
+  private Daily video room and the tldraw board, both on one screen, and the board
+  saved to the course notes. On the live site a paid student joined with the tutor;
+  an unpaid seat and an outsider were refused; the class closed 15 minutes after its
+  end. Briefing: [M4-live-class](briefings/M4-live-class.md).
+- **Done:** M5 · Coursework (gate passed 2026-12-23): the course space (PDF notes,
+  homework, announcements), notifications and reviews; 290 tests at the time,
+  including a real-database race test for ratings. Checked on the live site with
+  the same paid student, from the first PDF to the review after the class.
+  Briefing: [M5-coursework](briefings/M5-coursework.md).
 - **Built, switched off on the live site:** M6 · AI study tools (plan approved
   2026-12-12): a summary and practice quizzes from a PDF with Claude Sonnet 5.5,
   a tutor-checked class quiz, "Report a problem", and the hourly limit; 349 tests,
@@ -409,7 +409,7 @@ Plan approved 2026-12-11. One stage, built and checked locally before it went in
 - [x] tldraw whiteboard with keyed room id and licence key
 - [x] One-screen class page: video and whiteboard side by side
 - [x] Save the board to the course notes
-- [ ] M4 gate passed and defence briefing written
+- [x] M4 gate passed and defence briefing written (2026-12-23)
 
 **Decisions (approved 2026-12-11)**
 
@@ -436,7 +436,7 @@ Plan approved 2026-12-12. One stage, built and checked locally before it went in
 - [x] Announcements
 - [x] In-app notifications
 - [x] Reviews, one per booking, with rating recalculation
-- [ ] M5 gate passed and defence briefing written
+- [x] M5 gate passed and defence briefing written (2026-12-23)
 
 **Decisions (approved 2026-12-12)**
 
@@ -557,7 +557,7 @@ has it) and the fix (our own sync server checking a signed pass) as future work.
 | Topic | Decision |
 |---|---|
 | Report source | A local folder, kept out of this public repo until Turnitin is done |
-| When | The rewrite waits for the SSLCommerz sandbox (in maintenance; SSLCommerz will email when it is back) |
+| When | The rewrite waited for the SSLCommerz sandbox; it is back and the M3b, M4 and M5 gates passed on 2026-12-23, so it can start |
 | User study | Yes, 5–10 people, anonymous, with the supervisor's OK on ethics |
 | Turnitin and slides | Done by one week before the defence (24 January 2027) |
 | AI tools | No Anthropic API key (cost). Gemini free tier added as a second model for the live check and the user study, test PDFs only |

@@ -189,6 +189,19 @@ the tutor's profile, and the size on a material. Rules the database itself keeps
 - `typecheck`, `lint` and `build` are clean; with the test database migrated, all
   290 tests pass (285 unit + 5 real-database).
 
+### The live gate (passed 2026-12-23)
+
+Run on the live site in the same run as the M4 gate, with a student who had really
+paid in the sandbox:
+
+- an outsider was refused the course space and the homework page;
+- the tutor posted an announcement, uploaded a PDF and set homework; the student
+  was notified of all three, and the homework notification opened its page;
+- the student handed in a picture with a note, the tutor graded it 8 of 10 with
+  feedback, and the student saw both and could no longer replace the work;
+- the student could not rate the class before it ended, and could after; the
+  tutor's public page then showed 4.0 (1 review) with the student's first name only.
+
 ## 9. Known limits
 
 - **Removing a file** removes it from the course, not from Cloudinary: uploads use

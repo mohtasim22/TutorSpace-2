@@ -167,6 +167,25 @@ in M5), title, file address, time. Rules the database keeps by itself:
   - the tutor saved the board; it was stored on our Cloudinary, linked to the class
     and course, and the student saw the picture in the course notes.
 
+### The live gate (passed 2026-12-23)
+
+Run on the live site with throwaway accounts, a real sandbox payment and a real
+20-minute class (fake camera and microphone):
+
+| Who | Result |
+|---|---|
+| Student with a held, unpaid seat | Refused: "Your seat is held but not paid yet. Pay for it to join the class." |
+| Outsider with no booking | Refused: "You haven't booked this class." |
+| Both refused pages | Held no board room id, video address or token |
+| The same student after paying, and the tutor | Both in the video room (Daily reported 2 people); the room was private and set to close 15 minutes after the class |
+| Whiteboard | The tutor's line appeared on the student's board; the saved board opened from the course notes; the student had no Save button |
+| 15 minutes after the end | "This class has ended." (checked as the class's own tutor; the rule tests cover students) |
+
+Two lines in the first run failed because of the test script, not the app: it made
+a 60-minute class but expected 20 (the class was shortened with the tutor's edit form
+before it started), and it looked for the class's public page after the start, when
+that page is hidden on purpose. The checks it missed were then run separately and passed.
+
 ## 8. Known limits
 
 | Limit | Why it is acceptable |
