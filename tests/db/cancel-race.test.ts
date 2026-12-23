@@ -40,6 +40,7 @@ describe.skipIf(!testDatabaseUrl)("cancelling, on a real database", () => {
         studentId: fixture.studentIds[0],
         status: "CONFIRMED",
         priceBdt: 500,
+        ...fixture.agreed,
         holdExpiresAt: new Date(),
         confirmedAt: new Date(),
         payments: {

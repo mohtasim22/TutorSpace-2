@@ -8,7 +8,7 @@ import { formatBdt } from "@/lib/money";
 
 type Props =
   | { who: "student"; bookingId: string; paid: false }
-  | { who: "student"; bookingId: string; paid: true; refund: boolean; amountBdt: number }
+  | { who: "student"; bookingId: string; paid: true; refund: boolean; timeChanged: boolean; amountBdt: number }
   | { who: "tutor"; bookingId: string; studentName: string; amountBdt: number }
   | { who: "admin"; bookingId: string; studentName: string; amountBdt: number; paid: boolean };
 
@@ -62,6 +62,9 @@ function terms(props: Props): string {
       : `${props.studentName} hasn't paid, so the seat is simply given back.`;
   }
   if (!props.paid) return "This gives the seat back. You haven't paid, so there is nothing to refund.";
+  if (props.timeChanged) {
+    return `You get ${formatBdt(props.amountBdt)} back in full, because the tutor changed the class's time.`;
+  }
   return props.refund
     ? `You get ${formatBdt(props.amountBdt)} back in full, because the class is 24 hours or more away.`
     : `No refund: the class starts in less than 24 hours, so the ${formatBdt(props.amountBdt)} you paid is not returned.`;

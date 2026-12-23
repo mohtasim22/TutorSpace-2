@@ -15,7 +15,7 @@ const PROMISES = [
   },
   {
     title: "Pay for a seat, get it back if plans change",
-    text: "You pay through SSLCommerz with card, bKash, Nagad or Rocket. Cancel 24 hours or more before the class and the money comes back in full; if the tutor cancels, you always get it back.",
+    text: "You pay through SSLCommerz with card, bKash, Nagad or Rocket. Cancel 24 hours or more before the class and the money comes back in full; if the tutor cancels or changes the time, you can always get it back.",
   },
   {
     title: "Tutors are checked",

@@ -34,6 +34,13 @@ export default async function EditClassPage({
     <>
       <CancelNote value={cancelled} />
       <h1 className="text-4xl font-extrabold tracking-tight">Edit class</h1>
+      {bookings.length > 0 && (
+        <p className="max-w-2xl rounded-xl bg-warning-soft p-5 text-warning">
+          {bookings.length === 1 ? "1 student has" : `${bookings.length} students have`} booked. If you change the time or
+          length, they are told and can cancel for a full refund. The class can&apos;t be moved earlier to a time less
+          than 24 hours from now.
+        </p>
+      )}
       <ClassForm
         courseId={item.courseId}
         classId={item.id}

@@ -21,6 +21,7 @@ describe.skipIf(!testDatabaseUrl)("rating a tutor, on a real database", () => {
         studentId,
         status: "CONFIRMED" as const,
         priceBdt: 500,
+        ...fixture.agreed,
         holdExpiresAt: new Date(),
         confirmedAt: new Date(),
       })),

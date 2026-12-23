@@ -5,8 +5,9 @@ const db = vi.hoisted(() => {
   const db = {
     tutorProfile: { findUnique: vi.fn() },
     course: { findFirst: vi.fn() },
-    classSlot: { create: vi.fn(), findFirst: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), updateMany: vi.fn(), delete: vi.fn() },
-    booking: { count: vi.fn(), deleteMany: vi.fn() },
+    classSlot: { create: vi.fn(), findFirst: vi.fn(), findUniqueOrThrow: vi.fn(), findMany: vi.fn(), updateMany: vi.fn(), delete: vi.fn() },
+    booking: { count: vi.fn(), deleteMany: vi.fn(), findMany: vi.fn() },
+    notification: { createMany: vi.fn() },
     payment: { count: vi.fn() },
     $queryRaw: vi.fn(),
     $transaction: vi.fn(),
@@ -17,6 +18,10 @@ const db = vi.hoisted(() => {
 const { requireRole } = vi.hoisted(() => ({ requireRole: vi.fn() }));
 vi.mock("@/server/auth/session", () => ({ requireRole }));
 vi.mock("@/lib/db", () => ({ db }));
+// "After the reply" runs at once here, and the mail server is a stand-in.
+const { sendEmail } = vi.hoisted(() => ({ sendEmail: vi.fn() }));
+vi.mock("next/server", () => ({ after: (work: () => unknown) => work() }));
+vi.mock("@/lib/email", async (original) => ({ ...(await original<typeof import("@/lib/email")>()), sendEmail }));
 
 import { createClass, deleteClass, listCourseClasses, updateClass } from "@/server/classes/classes";
 import { classSchema, endTime, hasStarted } from "@/server/classes/rules";
@@ -40,7 +45,11 @@ beforeEach(() => {
   db.classSlot.create.mockResolvedValue({ id: "class1" });
   // An existing class that starts on Sun 13 Dec, so it has not started yet.
   db.classSlot.findFirst.mockResolvedValue({ courseId: "course1", startsAt: new Date("2026-12-13T12:00:00Z") });
-  db.classSlot.findUnique.mockResolvedValue({ startsAt: new Date("2026-12-13T12:00:00Z") });
+  db.classSlot.findUniqueOrThrow.mockResolvedValue({
+    startsAt: new Date("2026-12-13T12:00:00Z"),
+    endsAt: new Date("2026-12-13T13:30:00Z"),
+  });
+  db.booking.findMany.mockResolvedValue([]);
   db.classSlot.updateMany.mockResolvedValue({ count: 1 });
   db.classSlot.delete.mockResolvedValue({ id: "class1" });
   db.booking.count.mockResolvedValue(0);
@@ -134,7 +143,10 @@ describe("updateClass", () => {
   it("a class moved to another time gets its 30-minute reminder again; same time, no change", async () => {
     await updateClass("class1", valid, now);
     expect(db.classSlot.updateMany.mock.calls[0][0].data).not.toHaveProperty("reminderSentAt");
-    db.classSlot.findUnique.mockResolvedValue({ startsAt: new Date("2026-12-13T11:00:00Z") });
+    db.classSlot.findUniqueOrThrow.mockResolvedValue({
+      startsAt: new Date("2026-12-13T11:00:00Z"),
+      endsAt: new Date("2026-12-13T12:30:00Z"),
+    });
     await updateClass("class1", valid, now);
     expect(db.classSlot.updateMany.mock.calls[1][0].data).toMatchObject({ reminderSentAt: null });
   });
@@ -183,6 +195,100 @@ describe("updateClass", () => {
   it("refuses if the class starts between the check and the write", async () => {
     db.classSlot.updateMany.mockResolvedValue({ count: 0 });
     await expect(updateClass("class1", valid, now)).resolves.toMatchObject({ ok: false });
+  });
+});
+
+describe("updateClass: changing the time of a class students have booked", () => {
+  const seat = (id: string, status: string, agreedStart = "2026-12-13T12:00:00Z", agreedEnd = "2026-12-13T13:30:00Z") => ({
+    status,
+    agreedStartsAt: new Date(agreedStart),
+    agreedEndsAt: new Date(agreedEnd),
+    student: { id, name: `Student ${id}`, email: `${id}@example.com` },
+  });
+  const written = () => db.notification.createMany.mock.calls.flatMap((call) => call[0].data as { userId: string; message: string; link: string }[]);
+
+  beforeEach(() => {
+    db.booking.count.mockResolvedValue(2);
+    db.booking.findMany.mockResolvedValue([seat("paid", "CONFIRMED"), seat("held", "HELD")]);
+  });
+
+  it("tells every seat the new time: a paid one about the full refund, an unpaid hold to check first", async () => {
+    await expect(updateClass("class1", { ...valid, startsAt: "2026-12-13T19:00" }, now)).resolves.toMatchObject({ ok: true });
+    expect(written()).toEqual([
+      {
+        userId: "paid",
+        link: "/student/bookings",
+        message:
+          "The tutor changed the time of Newton's laws. It is now Sun 13 Dec · 7:00 pm to 8:30 pm. You can cancel for a full refund until the class starts.",
+      },
+      {
+        userId: "held",
+        link: "/student/bookings",
+        message:
+          "The tutor changed the time of Newton's laws. It is now Sun 13 Dec · 7:00 pm to 8:30 pm. Check the new time before you pay.",
+      },
+    ]);
+    expect(sendEmail.mock.calls.map((call) => call[0].to)).toEqual(["paid@example.com", "held@example.com"]);
+    expect(sendEmail.mock.calls[0][0].text).toContain("It was: Sun 13 Dec · 6:00 pm to 7:30 pm");
+    // Only seats that count now, and only active students.
+    expect(db.booking.findMany.mock.calls[0][0].where).toEqual({
+      classId: "class1",
+      OR: [{ status: "CONFIRMED" }, { status: "HELD", holdExpiresAt: { gt: now } }],
+      student: { status: "ACTIVE" },
+    });
+  });
+
+  it("a new length alone is told too; a new title, price or room limit is not", async () => {
+    await updateClass("class1", { ...valid, durationMinutes: "60" }, now);
+    expect(written()).toHaveLength(2);
+    vi.clearAllMocks();
+    await updateClass("class1", { ...valid, title: "Newton again", priceBdt: "600", capacity: "9" }, now);
+    expect(written()).toEqual([]);
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it("changed back to the time a student booked: told so, without promising a refund", async () => {
+    db.classSlot.findUniqueOrThrow.mockResolvedValue({
+      startsAt: new Date("2026-12-13T11:00:00Z"),
+      endsAt: new Date("2026-12-13T12:30:00Z"),
+    });
+    db.booking.findMany.mockResolvedValue([seat("paid", "CONFIRMED")]);
+    await updateClass("class1", valid, now);
+    expect(written()[0].message).toMatch(/That is the time you booked\.$/);
+  });
+
+  it("can't be moved earlier to less than 24 hours away; exactly 24 hours, or later in the day, is fine", async () => {
+    // "Now" is Fri 11 Dec, 10:00 am in Dhaka.
+    const move = (startsAt: string) => updateClass("class1", { ...valid, startsAt }, now);
+    await expect(move("2026-12-12T09:59")).resolves.toMatchObject({
+      ok: false,
+      fieldErrors: { startsAt: [expect.stringContaining("less than 24 hours")] },
+    });
+    expect(db.classSlot.updateMany).not.toHaveBeenCalled();
+    expect(written()).toEqual([]);
+    await expect(move("2026-12-12T10:00")).resolves.toMatchObject({ ok: true });
+    // A class starting in an hour may still be put off by half an hour.
+    db.classSlot.findUniqueOrThrow.mockResolvedValue({ startsAt: new Date("2026-12-11T05:00:00Z"), endsAt: new Date("2026-12-11T06:30:00Z") });
+    await expect(move("2026-12-11T11:30")).resolves.toMatchObject({ ok: true });
+  });
+
+  it("with nobody booked, any future time is fine and nobody is told", async () => {
+    db.booking.count.mockResolvedValue(0);
+    await expect(updateClass("class1", { ...valid, startsAt: "2026-12-11T12:00" }, now)).resolves.toMatchObject({ ok: true });
+    expect(db.booking.findMany).not.toHaveBeenCalled();
+  });
+
+  it("tells nobody if the class started before the change was saved; a failed email doesn't undo the change", async () => {
+    db.classSlot.updateMany.mockResolvedValue({ count: 0 });
+    await updateClass("class1", { ...valid, startsAt: "2026-12-13T19:00" }, now);
+    expect(written()).toEqual([]);
+    expect(sendEmail).not.toHaveBeenCalled();
+    db.classSlot.updateMany.mockResolvedValue({ count: 1 });
+    sendEmail.mockRejectedValueOnce(new Error("mail server down"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(updateClass("class1", { ...valid, startsAt: "2026-12-13T19:00" }, now)).resolves.toMatchObject({ ok: true });
+    await vi.waitFor(() => expect(sendEmail).toHaveBeenCalledTimes(2)); // the next student still gets theirs
+    log.mockRestore();
   });
 });
 

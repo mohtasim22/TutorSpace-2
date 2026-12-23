@@ -16,6 +16,8 @@ const row = (status: string, changes: Record<string, unknown> = {}) => ({
   status,
   holdExpiresAt: new Date("2026-12-11T04:10:00Z"),
   priceBdt: 500,
+  agreedStartsAt: later,
+  agreedEndsAt: later,
   class: { id: "class1", title: "Class", startsAt: later, endsAt: later, course: { title: "C" }, tutor: { displayName: "T" } },
   payments: [] as { status: string; refundStatus: string | null; amountBdt?: number }[],
   ...changes,
@@ -92,8 +94,8 @@ describe("listMyBookings", () => {
     const soon = new Date("2026-12-12T03:59:59Z"); // 23:59:59 before "now" + 24 h
     const dayAway = new Date("2026-12-12T04:00:00Z"); // exactly 24 hours away
     db.booking.findMany.mockResolvedValue([
-      row("CONFIRMED", { id: "a", class: { ...row("x").class, startsAt: dayAway, endsAt: later } }),
-      row("CONFIRMED", { id: "b", class: { ...row("x").class, startsAt: soon, endsAt: later } }),
+      row("CONFIRMED", { id: "a", agreedStartsAt: dayAway, class: { ...row("x").class, startsAt: dayAway, endsAt: later } }),
+      row("CONFIRMED", { id: "b", agreedStartsAt: soon, class: { ...row("x").class, startsAt: soon, endsAt: later } }),
       row("HELD", { id: "c" }),
     ]);
     const { upcoming } = await listMyBookings(now);
@@ -101,5 +103,16 @@ describe("listMyBookings", () => {
     expect(byId.a).toMatchObject({ canCancel: true, refundIfCancelled: true });
     expect(byId.b).toMatchObject({ canCancel: true, refundIfCancelled: false });
     expect(byId.c).toMatchObject({ canCancel: true, refundIfCancelled: false });
+    expect(upcoming.some((b) => b.timeChanged)).toBe(false);
+  });
+
+  it("says when the tutor changed the time, and that a paid seat is then refunded in full, however late", async () => {
+    const soon = new Date("2026-12-11T05:00:00Z"); // an hour away
+    const moved = { agreedStartsAt: earlier, class: { ...row("x").class, startsAt: soon, endsAt: later } };
+    db.booking.findMany.mockResolvedValue([row("CONFIRMED", { id: "a", ...moved }), row("HELD", { id: "b", ...moved })]);
+    const { upcoming } = await listMyBookings(now);
+    const byId = Object.fromEntries(upcoming.map((b) => [b.id, b]));
+    expect(byId.a).toMatchObject({ timeChanged: true, refundIfCancelled: true });
+    expect(byId.b).toMatchObject({ timeChanged: true, refundIfCancelled: false }); // nothing paid, nothing to refund
   });
 });

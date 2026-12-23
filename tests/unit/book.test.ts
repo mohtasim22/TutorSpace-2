@@ -81,7 +81,9 @@ describe("bookSeat", () => {
 
 // The class starts on Sun 13 Dec, more than 24 hours after "now".
 const startsAt = new Date("2026-12-13T12:00:00Z");
-const panel = (seatsLeft: number, at = now) => bookingPanel({ id: "class1", seatsLeft, startsAt }, at);
+const endsAt = new Date("2026-12-13T13:00:00Z");
+const panel = (seatsLeft: number, at = now) => bookingPanel({ id: "class1", seatsLeft, startsAt, endsAt }, at);
+const agreed = { priceBdt: 400, agreedStartsAt: startsAt, agreedEndsAt: endsAt };
 
 describe("bookingPanel", () => {
   it("asks a visitor to sign in", async () => {
@@ -99,17 +101,23 @@ describe("bookingPanel", () => {
   it("shows the student's own seat, even when the class is full", async () => {
     db.user.findUnique.mockResolvedValue({
       phone: "01712345678",
-      bookings: [{ id: "booking1", status: "CONFIRMED", holdExpiresAt: now }],
+      bookings: [{ id: "booking1", status: "CONFIRMED", holdExpiresAt: now, ...agreed }],
     });
-    await expect(panel(0)).resolves.toEqual({ kind: "confirmed", bookingId: "booking1", refundIfCancelled: true });
+    await expect(panel(0)).resolves.toEqual({
+      kind: "confirmed",
+      bookingId: "booking1",
+      refundIfCancelled: true,
+      timeChanged: false,
+      ...agreed, // the price the student paid, not the class's price now
+    });
     // Less than 24 hours before the start, cancelling gives no refund, and the panel says so.
     await expect(panel(0, new Date("2026-12-12T12:00:01Z"))).resolves.toMatchObject({ refundIfCancelled: false });
     const until = new Date("2026-12-11T04:15:00Z");
     db.user.findUnique.mockResolvedValue({
       phone: "01712345678",
-      bookings: [{ id: "booking1", status: "HELD", holdExpiresAt: until }],
+      bookings: [{ id: "booking1", status: "HELD", holdExpiresAt: until, ...agreed }],
     });
-    await expect(panel(0)).resolves.toEqual({ kind: "held", bookingId: "booking1", until });
+    await expect(panel(0)).resolves.toEqual({ kind: "held", bookingId: "booking1", until, timeChanged: false, ...agreed });
     expect(db.user.findUnique.mock.calls[0][0].select.bookings.where).toEqual({
       classId: "class1",
       OR: [{ status: "CONFIRMED" }, { status: "HELD", holdExpiresAt: { gt: now } }],

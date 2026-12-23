@@ -32,6 +32,7 @@ describe.skipIf(!testDatabaseUrl)("reminders, on a real database", () => {
         studentId,
         status: "CONFIRMED" as const,
         priceBdt: 500,
+        ...fixture.agreed,
         holdExpiresAt: now,
         confirmedAt: now,
       })),

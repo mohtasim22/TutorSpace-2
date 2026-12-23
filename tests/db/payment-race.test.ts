@@ -28,6 +28,7 @@ describe.skipIf(!testDatabaseUrl)("confirming payments, on a real database", () 
         classId: fixture.classId,
         studentId: fixture.studentIds[0],
         priceBdt: 500,
+        ...fixture.agreed,
         holdExpiresAt: new Date(Date.now() + holdEndsInMinutes * 60_000),
         payments: { create: { tranId, amountBdt: 500 } },
       },

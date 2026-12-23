@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { BookSeatForm } from "@/components/booking/book-seat-form";
 import { CancelBookingForm } from "@/components/booking/cancel-booking-form";
 import { PayForm } from "@/components/booking/pay-form";
+import { TimeChangedNote } from "@/components/booking/time-changed-note";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { liveWindow, opensAt } from "@/lib/live-window";
@@ -133,6 +134,9 @@ function Booking({
               </>
             )}
           </p>
+          {panel.timeChanged && (
+            <TimeChangedNote agreedStartsAt={panel.agreedStartsAt} agreedEndsAt={panel.agreedEndsAt} paid />
+          )}
           {live === "open" && (
             <Button asChild size="lg" className="self-start">
               <Link href={`/live/${classId}`}>Join class</Link>
@@ -143,7 +147,8 @@ function Booking({
             bookingId={panel.bookingId}
             paid
             refund={panel.refundIfCancelled}
-            amountBdt={priceBdt}
+            timeChanged={panel.timeChanged}
+            amountBdt={panel.priceBdt}
           />
         </>
       );
@@ -155,7 +160,10 @@ function Booking({
             Your seat is held until <span className="tabular-nums">{formatClock(panel.until)}</span>. If it isn&apos;t
             paid by then, it goes back to other students.
           </p>
-          <PayForm bookingId={panel.bookingId} priceBdt={priceBdt} />
+          {panel.timeChanged && (
+            <TimeChangedNote agreedStartsAt={panel.agreedStartsAt} agreedEndsAt={panel.agreedEndsAt} paid={false} />
+          )}
+          <PayForm bookingId={panel.bookingId} priceBdt={panel.priceBdt} />
           <CancelBookingForm who="student" bookingId={panel.bookingId} paid={false} />
         </>
       );

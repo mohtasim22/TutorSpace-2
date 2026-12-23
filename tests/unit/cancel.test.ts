@@ -25,13 +25,16 @@ import { cancelBooking } from "@/server/booking/cancel";
 // "Now": Fri 11 Dec 2026, 10:00 am in Dhaka. The class starts Sun 13 Dec (more than 24 h away).
 const now = new Date("2026-12-11T04:00:00Z");
 const farStart = new Date("2026-12-13T12:00:00Z");
+const farEnd = new Date("2026-12-13T13:00:00Z");
 const student = { id: "student1", role: "STUDENT", status: "ACTIVE" };
 const tutor = { id: "tutorUser1", role: "TUTOR", status: "ACTIVE" };
 const admin = { id: "admin1", role: "ADMIN", status: "ACTIVE" };
 const booking = (changes: Record<string, unknown> = {}) => ({
   status: "CONFIRMED",
   studentId: "student1",
-  class: { startsAt: farStart, tutor: { userId: "tutorUser1" } },
+  agreedStartsAt: farStart,
+  agreedEndsAt: farEnd,
+  class: { startsAt: farStart, endsAt: farEnd, tutor: { userId: "tutorUser1" } },
   payments: [{ id: "payment1" }],
   ...changes,
 });
@@ -116,6 +119,18 @@ describe("cancelBooking: the refund", () => {
     await expect(cancel(true, lateNow)).resolves.toMatchObject({ ok: false });
     await expect(cancel(false, now)).resolves.toMatchObject({ ok: false });
     expect(db.booking.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("the tutor changed the time since: a full refund even an hour before, if that is what the student was shown", async () => {
+    const lateNow = new Date("2026-12-13T11:00:00Z");
+    db.booking.findUnique.mockImplementation(({ select }: { select: Record<string, unknown> }) =>
+      select.classId ? { classId: "class1" } : booking({ agreedStartsAt: new Date("2026-12-13T10:00:00Z") }),
+    );
+    // The page was opened before the change and still said "no refund": look again first.
+    await expect(cancel(false, lateNow)).resolves.toMatchObject({ ok: false });
+    expect(refunds.claimRefund).not.toHaveBeenCalled();
+    await expect(cancel(true, lateNow)).resolves.toMatchObject({ ok: true, refund: "processing", by: "STUDENT" });
+    expect(refunds.claimRefund).toHaveBeenCalledWith(db, "payment1", ["PAID"], lateNow);
   });
 
   it("the tutor or an admin cancelling refunds even an hour before, and the student is emailed", async () => {

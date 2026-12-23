@@ -40,7 +40,9 @@ built · 5 Data model compared with v1 · 6 Milestones · 7 How we work ·
   database changes, late payments, the cron (401 without the secret, 200 from
   cron-job.org) and the admin's Payments to check. The live gate waited for the
   SSLCommerz sandbox (down 2026-12-11 to 2026-12-23), then passed: full refunds
-  for a student and a tutor cancel, no refund within 24 hours, seats freed.
+  for a student and a tutor cancel, no refund within 24 hours, seats freed. The gate
+  also showed a gap, fixed the same day: a tutor could change the time of a paid class
+  without the students being told or refunded (rules under Refunds below).
   Briefing: [M3b-refunds](briefings/M3b-refunds.md).
 - **Done:** M4 · Live class (gate passed 2026-12-23): one access check for the
   private Daily video room and the tldraw board, both on one screen, and the board
@@ -116,10 +118,16 @@ checked **on the server**, never only in the UI.
 |---|---|---|
 | Student | 24 hours or more before start | Full |
 | Student | Less than 24 hours before start | None |
+| Student, after the tutor changed the class's time or length | Any time before the start | Full |
 | Tutor or admin | Any time | Full |
 
 The student sees "refund" or "no refund" **before** confirming. The seat frees
 itself.
+
+**Changed time (2026-12-23):** each booking keeps the class time the student agreed
+to, like the price. When a tutor changes the time or length, students with a seat are
+told (bell and email). A class with seats taken can't be moved earlier to a time less
+than 24 hours away, so there is always time to cancel.
 
 ### Payments (SSLCommerz, BDT, sandbox)
 

@@ -25,7 +25,7 @@ export async function holdSeat(
   // Only a class the public can see: approved tutor, active course.
   const found = await tx.classSlot.findFirst({
     where: { id: classId, course: { status: "ACTIVE" }, tutor: LISTED_TUTOR },
-    select: { startsAt: true, capacity: true, priceBdt: true },
+    select: { startsAt: true, endsAt: true, capacity: true, priceBdt: true },
   });
   if (!found) return { ok: false, reason: "NOT_FOUND" };
   if (hasStarted(found.startsAt, now)) return { ok: false, reason: "STARTED" };
@@ -46,7 +46,15 @@ export async function holdSeat(
   const holdExpiresAt = new Date(now.getTime() + HOLD_MINUTES * 60_000);
   const booking = await tx.booking.create({
     // The price is copied now, so a later change to the class can't change what this student pays.
-    data: { classId, studentId, priceBdt: found.priceBdt, holdExpiresAt },
+    // The time is copied too, so a later change to it gives this student a full refund.
+    data: {
+      classId,
+      studentId,
+      priceBdt: found.priceBdt,
+      agreedStartsAt: found.startsAt,
+      agreedEndsAt: found.endsAt,
+      holdExpiresAt,
+    },
     select: { id: true },
   });
   return { ok: true, bookingId: booking.id, holdExpiresAt };

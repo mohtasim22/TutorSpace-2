@@ -16,7 +16,12 @@ const hold = (studentId = "student1") => holdSeat(tx as never, "class1", student
 beforeEach(() => {
   vi.clearAllMocks();
   tx.$queryRaw.mockResolvedValue([{ id: "class1" }]);
-  tx.classSlot.findFirst.mockResolvedValue({ startsAt: new Date("2026-12-13T12:00:00Z"), capacity: 3, priceBdt: 500 });
+  tx.classSlot.findFirst.mockResolvedValue({
+    startsAt: new Date("2026-12-13T12:00:00Z"),
+    endsAt: new Date("2026-12-13T13:00:00Z"),
+    capacity: 3,
+    priceBdt: 500,
+  });
   tx.booking.findFirst.mockResolvedValue(null);
   tx.booking.count.mockResolvedValue(0);
   tx.booking.create.mockResolvedValue({ id: "booking1" });
@@ -24,7 +29,7 @@ beforeEach(() => {
 });
 
 describe("holdSeat", () => {
-  it("locks the class row first, then holds a seat for 15 minutes at the class's price", async () => {
+  it("locks the class row first, then holds a seat for 15 minutes, keeping the class's price and time", async () => {
     await expect(hold()).resolves.toEqual({
       ok: true,
       bookingId: "booking1",
@@ -32,7 +37,14 @@ describe("holdSeat", () => {
     });
     expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(tx.classSlot.findFirst.mock.invocationCallOrder[0]);
     expect(tx.booking.create).toHaveBeenCalledWith({
-      data: { classId: "class1", studentId: "student1", priceBdt: 500, holdExpiresAt: new Date("2026-12-11T04:15:00Z") },
+      data: {
+        classId: "class1",
+        studentId: "student1",
+        priceBdt: 500,
+        agreedStartsAt: new Date("2026-12-13T12:00:00Z"),
+        agreedEndsAt: new Date("2026-12-13T13:00:00Z"),
+        holdExpiresAt: new Date("2026-12-11T04:15:00Z"),
+      },
       select: { id: true },
     });
   });

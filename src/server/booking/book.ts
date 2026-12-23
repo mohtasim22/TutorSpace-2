@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { normalisePhone, PHONE_EXAMPLE } from "@/lib/phone";
 import { getCurrentUser, requireRole } from "@/server/auth/session";
-import { refundOnCancel } from "@/server/booking/refund-rule";
+import { refundOnCancel, timeChanged } from "@/server/booking/refund-rule";
 import { holdSeat, type HoldResult } from "@/server/booking/hold";
 
 export type BookResult =
@@ -47,18 +47,21 @@ export async function bookSeat(classId: string, input: { phone?: unknown }, now 
   return held.ok ? { ok: true, bookingId: held.bookingId } : fail(REFUSED[held.reason]);
 }
 
+// The student's own seat: what they agreed to when they booked (the class may have changed since).
+type MySeat = { bookingId: string; priceBdt: number; agreedStartsAt: Date; agreedEndsAt: Date; timeChanged: boolean };
+
 // What the class page offers the person looking at it. Worked out on the server; the
 // booking itself checks everything again, so this is only for showing the right thing.
 export type BookingPanel =
   | { kind: "signed-out" }
   | { kind: "not-a-student" }
-  | { kind: "confirmed"; bookingId: string; refundIfCancelled: boolean }
-  | { kind: "held"; bookingId: string; until: Date }
+  | ({ kind: "confirmed"; refundIfCancelled: boolean } & MySeat)
+  | ({ kind: "held"; until: Date } & MySeat)
   | { kind: "full" }
   | { kind: "open"; needsPhone: boolean };
 
 export async function bookingPanel(
-  item: { id: string; seatsLeft: number; startsAt: Date },
+  item: { id: string; seatsLeft: number; startsAt: Date; endsAt: Date },
   now: Date,
 ): Promise<BookingPanel> {
   const { id: classId, seatsLeft } = item;
@@ -72,17 +75,20 @@ export async function bookingPanel(
       phone: true,
       bookings: {
         where: { classId, OR: [{ status: "CONFIRMED" }, { status: "HELD", holdExpiresAt: { gt: now } }] },
-        select: { id: true, status: true, holdExpiresAt: true },
+        select: { id: true, status: true, holdExpiresAt: true, priceBdt: true, agreedStartsAt: true, agreedEndsAt: true },
         take: 1,
       },
     },
   });
   const mine = student?.bookings[0];
-  if (mine?.status === "CONFIRMED") {
+  if (mine) {
+    const { priceBdt, agreedStartsAt, agreedEndsAt } = mine;
+    const changed = timeChanged(mine, item);
+    const seat: MySeat = { bookingId: mine.id, priceBdt, agreedStartsAt, agreedEndsAt, timeChanged: changed };
+    if (mine.status === "HELD") return { kind: "held", until: mine.holdExpiresAt, ...seat };
     // What cancelling would mean is decided here, on the server, and shown before confirming.
-    return { kind: "confirmed", bookingId: mine.id, refundIfCancelled: refundOnCancel("STUDENT", item.startsAt, now) };
+    return { kind: "confirmed", refundIfCancelled: refundOnCancel("STUDENT", item.startsAt, now, changed), ...seat };
   }
-  if (mine) return { kind: "held", bookingId: mine.id, until: mine.holdExpiresAt };
   if (seatsLeft === 0) return { kind: "full" };
   return { kind: "open", needsPhone: !student?.phone };
 }

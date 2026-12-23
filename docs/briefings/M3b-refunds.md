@@ -23,6 +23,7 @@ explained the first time they appear.
 |---|---|---|
 | Student | 24 hours or more before the start | Full |
 | Student | Less than 24 hours before | None |
+| Student, after the tutor changed the time or length | Any time before the start | Full (section 14) |
 | Tutor or admin | Any time | Full (it wasn't the student's choice) |
 
 - The rule is one small function, `refundOnCancel` in
@@ -265,3 +266,47 @@ and nothing runs. Even with it, every job is safe to run twice.
 
 **Why can the tutor cancel?** For example, if a student can't attend or the class
 must change. It always refunds in full, and the student is emailed.
+
+**What if the tutor changes the time after students have paid?** They are told by
+bell and email, and can cancel for a full refund until the class starts, even in the
+last 24 hours. See section 14.
+
+## 14. When the tutor changes the time (added 2026-12-23)
+
+**The gap.** While checking the live site I shortened a class that a student had
+already paid for. The app saved it and told nobody, and a student who could no
+longer come would have got no refund in the last 24 hours. That was unfair, because
+the change wasn't their choice.
+
+**How it works now**
+
+- **The booking keeps the time the student agreed to** (`agreedStartsAt`,
+  `agreedEndsAt`), copied when the seat is held, just as the price is. If the class
+  has a different time now, the tutor changed it (`timeChanged` in
+  `src/server/booking/refund-rule.ts`).
+- **Refund:** `refundOnCancel` says yes whenever the time was changed. If the tutor
+  changes it back, the normal 24-hour rule applies again.
+- **Telling students:** everyone with a seat gets a bell notification, written in the
+  same transaction as the new time, so both are saved or neither. An email follows.
+  A student who holds a seat but hasn't paid is told to check the new time first.
+- **Never too late to cancel:** a class with seats taken can't be moved earlier to a
+  time less than 24 hours away. Otherwise a tutor could make it start in two minutes.
+  Moving it later is always allowed.
+- **The tutor is warned first** on the edit page.
+
+**Why copy the time instead of marking the class as "moved"?** A mark on the class
+can't tell who booked before the change and who booked after it. The copy answers
+that for each student, and it also notices when the time is changed back.
+
+**What about a student who books at the same moment?** Booking and changing the
+class take the same lock, so one waits for the other: the student either agreed to
+the new time or is told about it. A test on a real database checks this with six
+students booking during a change.
+
+**Checks:** new rule tests, 12 of 12 rules broken on purpose were caught, the
+real-database test, and a browser test of the whole path.
+
+**Known limit:** if a class is shortened in the 15 minutes before it starts, someone
+already in the video room can stay until the old end time, because Daily's room end
+is only ever moved later.
+

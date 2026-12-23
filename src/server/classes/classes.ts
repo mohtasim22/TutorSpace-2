@@ -2,7 +2,9 @@ import "server-only";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireRole } from "@/server/auth/session";
+import { FULL_REFUND_HOURS } from "@/server/booking/refund-rule";
 import { lockClass, seatsTaken } from "@/server/booking/seats";
+import { sendMovedEmails, tellBookedStudents, type MovedEmail } from "@/server/classes/moved";
 import { classSchema, endTime, hasStarted, type ClassInput } from "@/server/classes/rules";
 import { approvedTutorId } from "@/server/tutors/approved";
 
@@ -17,6 +19,12 @@ const NOT_APPROVED = fail("You can manage classes once an admin has approved you
 const NOT_FOUND = fail("Class not found.");
 const LOCKED = fail("This class has started, so it can't be changed or deleted.");
 const IN_THE_PAST = fail("Please fix the marked fields.", { startsAt: ["Pick a time in the future."] });
+
+// Otherwise a tutor could move a class to start in two minutes, and a student who can't come
+// would have no time to cancel.
+const TOO_SOON = fail("Please fix the marked fields.", {
+  startsAt: ["Students have booked this class, so it can't be moved earlier to a time less than 24 hours from now."],
+});
 
 const HAS_BOOKINGS = fail("Students have booked this class, so it can't be deleted. Cancel their bookings first (each gets a full refund).");
 const HAS_PAYMENTS = fail("This class has payment history, so it is kept for the record.");
@@ -130,22 +138,34 @@ export async function updateClass(classId: string, input: unknown, now = new Dat
   if (hasStarted(parsed.data.startsAt, now)) return IN_THE_PAST;
 
   // The class row stays locked while the seats are counted and the class is saved, so no
-  // booking can slip in between (a booking takes the same lock).
-  return db.$transaction(async (tx) => {
+  // booking can slip in between (a booking takes the same lock): every student either booked
+  // the new time, or is told about it here.
+  const next = toRow(parsed.data);
+  let emails: MovedEmail[] = [];
+  const result = await db.$transaction(async (tx): Promise<ClassResult> => {
     await lockClass(tx, classId);
     const taken = await seatsTaken(tx, classId, now);
     if (parsed.data.capacity < taken) return belowSeatsTaken(taken);
+    const before = await tx.classSlot.findUniqueOrThrow({ where: { id: classId }, select: { startsAt: true, endsAt: true } });
+    if (taken > 0 && next.startsAt < before.startsAt && next.startsAt.getTime() - now.getTime() < FULL_REFUND_HOURS * 3_600_000) {
+      return TOO_SOON;
+    }
     // A class moved to another time gets its "starts in 30 minutes" reminder again.
-    const before = await tx.classSlot.findUnique({ where: { id: classId }, select: { startsAt: true } });
-    const moved = before?.startsAt.getTime() !== parsed.data.startsAt.getTime();
+    const moved = before.startsAt.getTime() !== next.startsAt.getTime();
     // The lock is also part of the update itself: it only matches the tutor's class while it
     // has not started, so nothing can change it after the start, even a request mid-way.
     const { count } = await tx.classSlot.updateMany({
       where: { id: classId, tutorId, startsAt: { gt: now } },
-      data: { ...toRow(parsed.data), ...(moved ? { reminderSentAt: null } : {}) },
+      data: { ...next, ...(moved ? { reminderSentAt: null } : {}) },
     });
-    return count === 1 ? found : LOCKED;
+    if (count !== 1) return LOCKED;
+    if (taken > 0 && (moved || before.endsAt.getTime() !== next.endsAt.getTime())) {
+      emails = await tellBookedStudents(tx, { id: classId, title: next.title }, before, next, now);
+    }
+    return found;
   });
+  if (result.ok) sendMovedEmails(emails);
+  return result;
 }
 
 export async function deleteClass(classId: string, now = new Date()): Promise<ClassResult> {

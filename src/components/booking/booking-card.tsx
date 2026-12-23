@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CancelBookingForm } from "@/components/booking/cancel-booking-form";
+import { TimeChangedNote } from "@/components/booking/time-changed-note";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { liveWindow, opensAt } from "@/lib/live-window";
@@ -14,6 +15,9 @@ type Item = {
   priceBdt: number;
   canCancel: boolean;
   review: { rating: number } | null;
+  timeChanged: boolean;
+  agreedStartsAt: Date;
+  agreedEndsAt: Date;
   refundIfCancelled: boolean;
   refundBdt: number | null;
   class: {
@@ -83,6 +87,9 @@ export function BookingCard({ item, now }: { item: Item; now: Date }) {
         {item.class.course.title} · {item.class.tutor.displayName} ·{" "}
         <span className="tabular-nums">{formatBdt(item.priceBdt)}</span>
       </span>
+      {item.timeChanged && (
+        <TimeChangedNote agreedStartsAt={item.agreedStartsAt} agreedEndsAt={item.agreedEndsAt} paid={item.state === "booked"} />
+      )}
       {item.state === "held" && (
         <Link href={`/classes/${item.class.id}`} className="font-semibold text-primary underline-offset-4 hover:underline">
           Held until <span className="tabular-nums">{formatClock(item.holdExpiresAt)}</span> · Pay now →
@@ -135,6 +142,7 @@ export function BookingCard({ item, now }: { item: Item; now: Date }) {
               bookingId={item.id}
               paid
               refund={item.refundIfCancelled}
+              timeChanged={item.timeChanged}
               amountBdt={item.priceBdt}
             />
           )}

@@ -2,7 +2,7 @@ import "server-only";
 import type { BookingStatus, PaymentStatus, RefundStatus } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
 import { requireRole } from "@/server/auth/session";
-import { refundOnCancel } from "@/server/booking/refund-rule";
+import { refundOnCancel, timeChanged } from "@/server/booking/refund-rule";
 
 // One word for where a student's booking stands, worked out from the booking, its payments
 // and the clock. Used for the badge on "My classes".
@@ -53,6 +53,8 @@ export async function listMyBookings(now: Date) {
       status: true,
       holdExpiresAt: true,
       priceBdt: true,
+      agreedStartsAt: true,
+      agreedEndsAt: true,
       class: {
         select: {
           id: true,
@@ -71,10 +73,11 @@ export async function listMyBookings(now: Date) {
     const state = bookingState(row, now);
     // What cancelling would mean, worked out on the server and shown BEFORE the student confirms.
     const canCancel = (state === "booked" || state === "held") && row.class.startsAt > now;
-    const refundIfCancelled = state === "booked" && refundOnCancel("STUDENT", row.class.startsAt, now);
+    const changed = canCancel && timeChanged(row, row.class);
+    const refundIfCancelled = state === "booked" && refundOnCancel("STUDENT", row.class.startsAt, now, changed);
     // The money on its way back (for the refund badges).
     const refundBdt = row.payments.find((p) => p.refundStatus !== null || p.status === "PAID_NO_SEAT")?.amountBdt ?? null;
-    return { ...row, state, canCancel, refundIfCancelled, refundBdt };
+    return { ...row, state, canCancel, timeChanged: changed, refundIfCancelled, refundBdt };
   });
   return {
     upcoming: withState.filter((b) => b.state === "booked" || b.state === "held"),

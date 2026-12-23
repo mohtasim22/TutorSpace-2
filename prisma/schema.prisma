@@ -230,17 +230,21 @@ enum RefundStatus {
 
 // A student's seat in one class.
 model Booking {
-  id            String        @id @default(uuid())
-  classId       String
-  studentId     String
-  status        BookingStatus @default(HELD)
-  priceBdt      Int // copied from the class when booked, so a later price change can't alter it
-  holdExpiresAt DateTime // UTC; a HELD booking past this time no longer takes a seat
-  confirmedAt   DateTime?
-  cancelledAt   DateTime?
-  cancelledBy   Role? // who cancelled: the student, the tutor or an admin (decides the refund)
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  id             String        @id @default(uuid())
+  classId        String
+  studentId      String
+  status         BookingStatus @default(HELD)
+  priceBdt       Int // copied from the class when booked, so a later price change can't alter it
+  // The class's time when booked. If the class differs now, the tutor changed it, and the student
+  // may cancel for a full refund until it starts.
+  agreedStartsAt DateTime // UTC
+  agreedEndsAt   DateTime // UTC
+  holdExpiresAt  DateTime // UTC; a HELD booking past this time no longer takes a seat
+  confirmedAt    DateTime?
+  cancelledAt    DateTime?
+  cancelledBy    Role? // who cancelled: the student, the tutor or an admin (decides the refund)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
 
   // Restrict: a class or a student with bookings is never deleted by accident.
   class    ClassSlot @relation(fields: [classId], references: [id], onDelete: Restrict)

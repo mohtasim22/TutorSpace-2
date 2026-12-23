@@ -133,6 +133,28 @@ export function refundStartedEmail(name: string, why: string, amount: string, ur
     };
 }
 
+// The tutor changed the class's time or length; `news` is what that means for this student.
+export function classMovedEmail(name: string, title: string, oldWhen: string, newWhen: string, news: string, url: string) {
+    return {
+        subject: `New time for your class: ${title}`,
+        text: [
+            `Hi ${name},`,
+            "",
+            `The tutor changed the time of "${title}".`,
+            `It was: ${oldWhen}`,
+            `It is now: ${newWhen} (Bangladesh time)`,
+            "",
+            news,
+            url,
+        ].join("\n"),
+        html: emailFrame(`
+    <p style="margin:0 0 12px">Hi ${escapeHtml(name)},</p>
+    <p style="margin:0 0 12px;color:#b9c7be">The tutor changed the time of <b style="color:#f3f1e7">${escapeHtml(title)}</b>.</p>
+    <p style="margin:0 0 12px;color:#b9c7be">It was: ${escapeHtml(oldWhen)}<br>It is now: <b style="color:#f3f1e7">${escapeHtml(newWhen)}</b> (Bangladesh time)</p>
+    <p style="margin:0 0 20px;color:#b9c7be">${escapeHtml(news)}</p>
+    ${emailButton("Open My classes", url)}`),
+    };
+}
 export function classReminderEmail(name: string, title: string, when: string, url: string) {
     return {
         subject: `Starts at ${when}: ${title}`,

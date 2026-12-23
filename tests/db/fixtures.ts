@@ -47,13 +47,14 @@ export async function makeClass(db: PrismaClient, seats: number, students: numbe
     select: { id: true },
   });
   const startsAt = new Date(Date.now() + 24 * 60 * 60_000);
+  const endsAt = new Date(startsAt.getTime() + 60 * 60_000);
   const created = await db.classSlot.create({
     data: {
       courseId: course.id,
       tutorId: tutor.id,
       title: "Race class",
       startsAt,
-      endsAt: new Date(startsAt.getTime() + 60 * 60_000),
+      endsAt,
       capacity: seats,
       priceBdt: 500,
     },
@@ -73,5 +74,7 @@ export async function makeClass(db: PrismaClient, seats: number, students: numbe
     await db.tutorProfile.deleteMany({ where: { id: tutor.id } });
     await db.user.deleteMany({ where: { id: { in: [tutorUserId, ...studentIds] } } });
   }
-  return { classId, courseId: course.id, tutorId: tutor.id, tutorUserId, studentIds, remove };
+  // What a booking made now would keep: the class's time as the student saw it.
+  const agreed = { agreedStartsAt: startsAt, agreedEndsAt: endsAt };
+  return { classId, agreed, courseId: course.id, tutorId: tutor.id, tutorUserId, studentIds, remove };
 }

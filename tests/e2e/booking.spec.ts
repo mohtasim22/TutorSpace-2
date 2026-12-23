@@ -6,8 +6,9 @@ import { expect, test, type Browser, type BrowserContext, type Page } from "@pla
 //   1. a tutor signs up, an admin approves them, the tutor makes a course and a class;
 //      a student books a seat, pays on the payment page, and the seat is confirmed; the class
 //      then shows on both home pages, the schedules, earnings and the lists;
-//   2. every page fits a phone screen (390 px), for each kind of user;
-//   3. an admin cancels the booking, the money goes back, and the refund finishes.
+//   2. the tutor changes the class's time; the student is told and offered a full refund;
+//   3. every page fits a phone screen (390 px), for each kind of user;
+//   4. an admin cancels the booking, the money goes back, and the refund finishes.
 // It makes its own e2e-*@example.com accounts and removes them (and only them) before and after.
 
 const sql = neon(process.env.TEST_DATABASE_URL!);
@@ -208,6 +209,39 @@ test.describe.serial("booking, phone layout and refund", () => {
     });
   });
 
+  test("the tutor changes the time: the student is told and may cancel for a full refund", async () => {
+    const { tutor, student, classId } = state;
+    test.skip(!tutor || !student || !classId, "needs the first test");
+    const t = tutor!.page;
+    const s = student!.page;
+
+    await test.step("the edit page warns the tutor, and refuses an earlier time less than 24 hours away", async () => {
+      await t.goto(`/tutor/classes/${classId}/edit`);
+      await expect(t.getByText("1 student has booked. If you change the time or length, they are told")).toBeVisible();
+      await t.fill("#startsAt", dhakaInput(new Date(Date.now() + 5 * 3600_000)));
+      await t.getByRole("button", { name: "Save class" }).click();
+      await expect(t.getByText("can't be moved earlier to a time less than 24 hours from now")).toBeVisible();
+    });
+
+    await test.step("the tutor puts the class off by a day", async () => {
+      await t.fill("#startsAt", dhakaInput(new Date(Date.now() + 4 * 86_400_000)));
+      await t.getByRole("button", { name: "Save class" }).click();
+      await t.waitForURL(/saved=class/);
+    });
+
+    await test.step("the student sees it in the bell, on My classes and on the class page", async () => {
+      await s.goto("/notifications");
+      await expect(s.getByText(new RegExp(`The tutor changed the time of ${CLASS}`))).toBeVisible();
+      await s.goto("/student/bookings");
+      await expect(s.getByText("The tutor changed this class's time.")).toBeVisible();
+      await s.goto(`/classes/${classId}`);
+      await expect(s.getByText("The tutor changed this class's time.")).toBeVisible();
+      await s.getByRole("button", { name: "Cancel booking" }).click();
+      await expect(s.getByText("You get ৳500 back in full, because the tutor changed the class's time.")).toBeVisible();
+      await s.getByRole("button", { name: "Keep my seat" }).click();
+    });
+  });
+
   test("every page fits a phone screen", async ({ browser }) => {
     const { tutor, student, admin, courseId, classId, tutorProfileId } = state;
     test.skip(!tutor || !student || !admin || !courseId || !classId, "needs the first test");
@@ -240,6 +274,7 @@ test.describe.serial("booking, phone layout and refund", () => {
       "/tutor/courses",
       `/tutor/courses/${courseId}`,
       `/tutor/courses/${courseId}/classes/new`,
+      `/tutor/classes/${classId}/edit`,
       "/tutor/schedule",
       "/tutor/earnings",
       "/tutor/reviews",
