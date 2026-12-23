@@ -304,7 +304,11 @@ the new time or is told about it. A test on a real database checks this with six
 students booking during a change.
 
 **Checks:** new rule tests, 12 of 12 rules broken on purpose were caught, the
-real-database test, and a browser test of the whole path.
+real-database test, and a browser test of the whole path. On the live site
+(2026-12-23, real sandbox payment): a student paid for a class 20 hours away and was
+told "No refund"; the tutor's move to one hour from now was refused, and a move two
+hours later was saved; the student was told, then cancelled, and SSLCommerz accepted
+the full refund.
 
 **Known limit:** if a class is shortened in the 15 minutes before it starts, someone
 already in the video room can stay until the old end time, because Daily's room end
