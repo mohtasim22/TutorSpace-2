@@ -205,28 +205,44 @@ Migration `20261213120000_ai_study_tools`:
 - `typecheck`, `lint` and `build` are clean; with the test database migrated, all
   349 tests pass (341 unit + 8 real-database).
 
-## 11. Status on the live site: no Claude key
+## 11. Status on the live site: Gemini, no Claude key
 
 The AI calls Anthropic's API, which is paid by use. On 2026-12-18 it was decided
-not to buy a key, so **`ANTHROPIC_API_KEY` is not set** on the live site. The app
-handles this on purpose: the check "is the AI set up?" comes right after the
-access check, so the PDF page says "The AI study tools aren't set up on this
-server yet." and nothing else changes. Notes, homework, published quizzes and the
-rest of the course space work as before.
+not to buy a key, so `ANTHROPIC_API_KEY` is not set. Since 2026-12-23 the live site
+uses Google's **Gemini** instead (section 12), which has a free tier.
 
 What this means for the defence:
 
-- The feature is **built and tested**, but has **not been run against the real
-  model**, so the live gate was not done. Say so plainly.
-- What was checked without the key: unit tests with Claude's answers stood in
-  (including cut-off and refused answers), the real-database race test of the
-  hourly limit, 30 of 30 planted mistakes caught, and a browser check with quizzes
-  written into the database exactly as Claude would return them.
-- Switching it on needs no code change: a key from platform.claude.com, set in
-  `.env` and in Vercel, then a redeploy. Estimated cost about 5–30 US cents per
+- The feature **runs for real on the live site, with Gemini**. The Claude path is
+  built and tested with stand-in answers, but has **not been run against the real
+  model**. Say so plainly.
+- Switching to Claude needs no code change: a key from platform.claude.com and
+  `AI_PROVIDER` removed, then a redeploy. Estimated cost about 5–30 US cents per
   summary or quiz, depending on the PDF's length.
-- To run it against a real model for free, Gemini was added as a second option
-  (section 12).
+- With no key at all, the PDF page says "The AI study tools aren't set up on this
+  server yet." and everything else works. This was seen on the live site before the
+  settings were in place.
+
+### The live gate (passed 2026-12-23)
+
+Done on the live site with test accounts, real sandbox payments and the 3-page test
+PDF:
+
+- a student who hasn't paid is refused the PDF's study page; after paying they get
+  in; after cancelling they are refused again;
+- the student's summary took 9 seconds and was right; the tutor saw the same one, and
+  making it again within 5 minutes was refused;
+- the student's quiz had 6 questions, all with the right answer and the section it
+  comes from; the tutor could not open it, but the question the student reported
+  reached the tutor's notifications and the PDF's page;
+- the tutor's class quiz took 12 seconds; the student could not open the draft, and
+  after the tutor renamed and shared it, was notified and saw "Reviewed by your tutor";
+- the order hidden in the PDF (write about football) was ignored.
+
+**One try failed:** the first student quiz ended after 64 seconds with "The AI is busy
+right now. Try again in a minute.", because none of the three free models answered.
+A later try worked in 69 seconds. So for the defence, show a summary and a quiz that
+are already made: opening a saved one doesn't call the AI.
 
 ## 12. A free second model: Gemini (added 2026-12-18)
 
@@ -300,8 +316,11 @@ changed one file; the access check, the limit and the answer check did not move.
   the examples it shows.
 - **Scanned PDFs:** the model reads the page pictures too, but a poor scan gives a
   weaker quiz. The instructions tell it to use only what is readable.
-- **Waiting:** a quiz takes up to about a minute; the button says so. The page is
-  allowed 300 seconds on Vercel.
+- **Waiting:** a quiz usually takes up to about a minute, and the button says so. When
+  models are busy it can take up to three (a minute for each); the page is allowed 300
+  seconds on Vercel.
+- **A failed try still counts** towards the 10 quizzes an hour: the place is taken
+  before the AI is asked, so pressing many times at once can't get past the limit.
 - **The summary has no hourly limit** of its own: it is made once per PDF, and the
   claim lets only one request at a time reach Claude.
 - **Cost control** is the hourly limit per person; there is no monthly budget in

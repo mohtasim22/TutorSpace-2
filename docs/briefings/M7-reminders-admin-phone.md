@@ -197,8 +197,8 @@ changes; a class or homework with no reminder time simply hasn't been reminded.
 - **Suspending a tutor** doesn't cancel their paid bookings by itself; the admin
   sees them and cancels them with refunds.
 - **The browser test** uses a fake gateway, so it proves *our* side of the
-  payment; the real SSLCommerz is checked by the live gates (M3a passed; M3b–M6
-  wait for the sandbox).
+  payment; the real SSLCommerz is checked by the live gates (all passed by
+  2026-12-23).
 
 ## 9. Likely questions
 

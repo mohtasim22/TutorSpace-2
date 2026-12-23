@@ -54,15 +54,13 @@ built · 5 Data model compared with v1 · 6 Milestones · 7 How we work ·
   including a real-database race test for ratings. Checked on the live site with
   the same paid student, from the first PDF to the review after the class.
   Briefing: [M5-coursework](briefings/M5-coursework.md).
-- **Built, switched off on the live site:** M6 · AI study tools (plan approved
-  2026-12-12): a summary and practice quizzes from a PDF with Claude Sonnet 5.5,
+- **Done:** M6 · AI study tools (gate passed 2026-12-23 with Google's Gemini): a summary and practice quizzes from a PDF with Claude Sonnet 5.5,
   a tutor-checked class quiz, "Report a problem", and the hourly limit; 349 tests,
-  30 of 30 planted mistakes caught, a local browser check (27/27), deployed. The
-  AI needs a paid `ANTHROPIC_API_KEY`; decided 2026-12-18 not to buy one, so the
-  key is not set and the PDF page says the AI tools aren't set up. Google's
-  Gemini (free tier) added the same day as a second option (`AI_PROVIDER=gemini`,
-  `GEMINI_API_KEY`). It made a real summary and quiz in the local app on 2026-12-23;
-  the M6 live gate runs once the key is on Vercel.
+  30 of 30 planted mistakes caught, a local browser check (27/27). Decided
+  2026-12-18 not to buy an Anthropic key (cost), so the live site uses Gemini's free
+  tier (`AI_PROVIDER=gemini`): a real summary, a student's quiz and a class quiz were
+  made there. Claude has not been run for real. The free service is sometimes busy:
+  one quiz try failed with the "busy" message and a later one worked.
   Briefing: [M6-ai-study-tools](briefings/M6-ai-study-tools.md).
 - **Done:** M7 · Reminders, admin, phone (gate passed 2026-12-13): class and
   homework reminders from the cron (each claimed once), bookings completed and
@@ -477,7 +475,7 @@ Plan approved 2026-12-12. One stage, built and checked locally before it went in
 - [x] Defence briefing written
 - [x] Gemini (free tier) added as a second model behind `askAi` (2026-12-18)
 - [x] First real summary and quiz with Gemini, in the local app (2026-12-23): fixed the model address (`v1beta`), and a busy model now falls through to the next
-- [ ] M6 live gate with Gemini (no Anthropic key: cost, decided 2026-12-18; waits for the key on Vercel)
+- [x] M6 live gate passed with Gemini (2026-12-23; no Anthropic key: cost, decided 2026-12-18)
 
 **Decisions (approved 2026-12-12)**
 
