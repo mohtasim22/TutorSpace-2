@@ -1,0 +1,337 @@
+// The example tutors, courses and classes of `npm run seed:demo`. All people are invented, and
+// their profiles name no real school or university.
+
+// A Sunday. A course's `day` counts from here (0 = Sunday … 6 = Saturday), and its topics run
+// one a week. Times are Bangladesh time.
+export const FIRST_DAY = "2026-12-27";
+
+// The one example tutor who gets a login (see seed-demo.ts).
+export const LOGIN_TUTOR = "farhana";
+
+export const TUTORS = [
+  {
+    key: "farhana",
+    displayName: "Farhana Islam",
+    headline: "HSC Physics, explained with pictures and everyday examples",
+    bio: "I teach physics the way I wish I had learned it: first the picture, then the idea, and only then the formula. In every class we solve board questions together on the whiteboard, and I save the board to the notes so you can go through it again at home. Bring your own questions; the last ten minutes are always for them.",
+    qualification: "MSc in Physics, 7 years of teaching HSC students",
+    subjects: ["Physics", "General Science"],
+  },
+  {
+    key: "tanvir",
+    displayName: "Tanvir Hasan",
+    headline: "SSC and HSC Mathematics, step by step",
+    bio: "Most students who say they are weak in maths have only missed one or two steps along the way. I find that step and start from there. My classes are small, everybody gets a turn at the board, and I set a short piece of homework after each one so nothing is forgotten by next week.",
+    qualification: "BSc (Honours) in Mathematics, 9 years of teaching",
+    subjects: ["Mathematics", "Higher Mathematics"],
+  },
+  {
+    key: "nusrat",
+    displayName: "Nusrat Jahan",
+    headline: "English grammar and writing for SSC and HSC",
+    bio: "Grammar is easier when you see it in real sentences. We read a short passage, find the pattern, and use it in our own writing. I return every paragraph and letter with comments, so you know exactly what to change before the exam. Shy speakers are very welcome.",
+    qualification: "MA in English, 6 years of teaching",
+    subjects: ["English"],
+  },
+  {
+    key: "rafiq",
+    displayName: "Rafiqul Alam",
+    headline: "HSC Chemistry without memorising everything",
+    bio: "Chemistry has far fewer rules than it seems. I group reactions by the reason they happen, so you can work out an answer instead of remembering a long list. Each class ends with five short questions from past papers, and we check them together.",
+    qualification: "MSc in Chemistry, 11 years of teaching",
+    subjects: ["Chemistry", "General Science"],
+  },
+  {
+    key: "sadia",
+    displayName: "Sadia Rahman",
+    headline: "HSC Biology with clear diagrams, for board and admission tests",
+    bio: "I draw every diagram live and label it with you, because a diagram you have drawn yourself is one you remember. My notes are short and follow the chapters of the textbook. For admission candidates I add quick question rounds at the end of the class.",
+    qualification: "BSc (Honours) and MSc in Botany, 5 years of teaching",
+    subjects: ["Biology"],
+  },
+  {
+    key: "imran",
+    displayName: "Imran Hossain",
+    headline: "ICT and first steps in programming",
+    bio: "I work as a software developer and teach in the evenings. For HSC ICT we cover number systems, logic gates, HTML and C programming, with every program typed and run in the class. If you have never written a line of code, you are in the right place.",
+    qualification: "BSc in Computer Science and Engineering, 4 years of teaching",
+    subjects: ["ICT", "Programming"],
+  },
+  {
+    key: "mahmuda",
+    displayName: "Mahmuda Akter",
+    headline: "Accounting and Finance for Business Studies students",
+    bio: "Journal, ledger, trial balance, statements: once you see how they lead into each other, accounting becomes a story with a fixed ending. I use small shops and family businesses as examples, and we finish one complete problem in every class.",
+    qualification: "MBA in Accounting, 8 years of teaching",
+    subjects: ["Accounting", "Finance", "Business Studies"],
+  },
+  {
+    key: "arif",
+    displayName: "Arif Chowdhury",
+    headline: "Bangla literature and grammar for SSC and HSC",
+    bio: "We read the text together, talk about what the writer wanted to say, and then practise how to put it in a creative answer. I also take one grammar topic in each class, with examples from the poems and stories you already know.",
+    qualification: "MA in Bangla, 10 years of teaching",
+    subjects: ["Bangla"],
+  },
+];
+
+type Course = {
+  key: string;
+  tutor: string;
+  title: string;
+  subject: string;
+  description: string;
+  day: number;
+  time: string;
+  minutes: number;
+  seats: number;
+  price: number;
+  topics: [title: string, description: string][];
+};
+
+export const COURSES: Course[] = [
+  {
+    key: "physics-mechanics",
+    tutor: "farhana",
+    title: "HSC Physics: Mechanics",
+    subject: "Physics",
+    description: "Motion, forces, work and energy for HSC Physics first paper, with board questions in every class.",
+    day: 1,
+    time: "18:00",
+    minutes: 60,
+    seats: 10,
+    price: 500,
+    topics: [
+      ["Vectors and how to add them", "Components, the parallelogram rule, and two river-and-boat problems."],
+      ["Newton's laws of motion", "Inertia, F = ma and action and reaction, with free-body diagrams for each."],
+      ["Friction on flat and sloping surfaces", "Static and kinetic friction, and when a block starts to slide."],
+      ["Work, energy and power", "Kinetic and potential energy, and why energy is often quicker than forces."],
+      ["Circular motion and gravity", "Centripetal force, banked roads, and satellites."],
+      ["Mechanics: past paper practice", "Six creative questions from past papers, solved together."],
+    ],
+  },
+  {
+    key: "physics-one-to-one",
+    tutor: "farhana",
+    title: "Physics problem solving, one to one",
+    subject: "Physics",
+    description: "A private hour for the physics problems you are stuck on. Send them before the class and we solve them on the board.",
+    day: 4,
+    time: "20:00",
+    minutes: 60,
+    seats: 1,
+    price: 800,
+    topics: [
+      ["One-to-one: your own problems", "Any chapter of HSC Physics first or second paper."],
+      ["One-to-one: electricity", "Circuits, Kirchhoff's laws and capacitors, at your own speed."],
+      ["One-to-one: waves and optics", "Interference, lenses and mirrors, at your own speed."],
+      ["One-to-one: exam preparation", "A mock question set, marked and discussed during the class."],
+    ],
+  },
+  {
+    key: "ssc-math",
+    tutor: "tanvir",
+    title: "SSC Mathematics: Algebra and Geometry",
+    subject: "Mathematics",
+    description: "The chapters students lose most marks in, one a week, with homework after each class.",
+    day: 0,
+    time: "17:00",
+    minutes: 75,
+    seats: 12,
+    price: 300,
+    topics: [
+      ["Factorising without guessing", "Middle term, cubes and the remainder theorem."],
+      ["Simultaneous equations and word problems", "Turning a story into two equations, then solving them."],
+      ["Circles: the theorems you need", "Angles in a circle, tangents, and how to write the proof."],
+      ["Trigonometry: ratios and identities", "From the right-angled triangle to proving identities."],
+      ["Mensuration: areas and volumes", "Cylinders, cones and spheres, with the usual exam traps."],
+    ],
+  },
+  {
+    key: "higher-math",
+    tutor: "tanvir",
+    title: "HSC Higher Mathematics: Calculus",
+    subject: "Higher Mathematics",
+    description: "Limits, differentiation and integration from the beginning, for HSC candidates.",
+    day: 3,
+    time: "19:30",
+    minutes: 90,
+    seats: 8,
+    price: 600,
+    topics: [
+      ["Limits, slowly and clearly", "What a limit means, and the standard forms."],
+      ["Differentiation from first principles", "Where the rules come from, then the rules themselves."],
+      ["Maxima, minima and tangents", "Using the derivative on real questions."],
+      ["Integration: the main methods", "Substitution, by parts and partial fractions."],
+      ["Areas under curves", "Definite integrals and the sketches that go with them."],
+    ],
+  },
+  {
+    key: "english-grammar",
+    tutor: "nusrat",
+    title: "SSC English Grammar",
+    subject: "English",
+    description: "One grammar topic a week, practised in sentences you would really use.",
+    day: 2,
+    time: "16:30",
+    minutes: 60,
+    seats: 12,
+    price: 250,
+    topics: [
+      ["Right form of verbs", "The patterns behind the gap-filling question."],
+      ["Changing sentences: voice and narration", "Active and passive, direct and indirect speech."],
+      ["Articles and prepositions", "The rules that matter, and the exceptions worth learning."],
+      ["Connectors and completing sentences", "Joining ideas so that a paragraph flows."],
+      ["Tag questions and transformation", "Short questions, quick marks."],
+    ],
+  },
+  {
+    key: "english-writing",
+    tutor: "nusrat",
+    title: "HSC English: Writing for the exam",
+    subject: "English",
+    description: "Paragraphs, emails, reports and summaries. Every student's work is read and commented on.",
+    day: 5,
+    time: "11:00",
+    minutes: 60,
+    seats: 6,
+    price: 450,
+    topics: [
+      ["A paragraph that stays on its topic", "Topic sentence, support, and a clean ending."],
+      ["Emails, letters and applications", "The right form and tone for each."],
+      ["Writing a summary", "What to keep, what to leave out, and your own words."],
+      ["Describing graphs and charts", "Useful phrases, and saying what the numbers mean."],
+      ["Full writing test with feedback", "One hour of writing under exam conditions, returned with comments."],
+    ],
+  },
+  {
+    key: "chemistry-organic",
+    tutor: "rafiq",
+    title: "HSC Chemistry: Organic Chemistry",
+    subject: "Chemistry",
+    description: "Organic chemistry through mechanisms, so there is less to memorise.",
+    day: 6,
+    time: "18:30",
+    minutes: 75,
+    seats: 10,
+    price: 500,
+    topics: [
+      ["Naming organic compounds", "IUPAC names from simple chains to branched ones."],
+      ["Alkanes, alkenes and alkynes", "How they are made and how to tell them apart."],
+      ["Benzene and its reactions", "Why benzene prefers substitution."],
+      ["Alcohols, aldehydes and ketones", "Oxidation, reduction and the usual tests."],
+      ["Carboxylic acids and esters", "Reactions, and a map of the whole chapter."],
+      ["Organic conversions: practice", "Ten conversions from past papers."],
+    ],
+  },
+  {
+    key: "ssc-science",
+    tutor: "rafiq",
+    title: "SSC Chemistry: the basics",
+    subject: "Chemistry",
+    description: "Atoms, bonds, the mole and equations: the chapters everything else stands on.",
+    day: 2,
+    time: "18:00",
+    minutes: 60,
+    seats: 12,
+    price: 300,
+    topics: [
+      ["Inside the atom", "Protons, electrons, shells and isotopes."],
+      ["The periodic table as a map", "Groups, periods and what they tell you."],
+      ["Chemical bonds", "Ionic, covalent and metallic, with dot-and-cross drawings."],
+      ["The mole and simple calculations", "Mass, moles and concentration, one step at a time."],
+      ["Balancing equations and redox", "A method that always works."],
+    ],
+  },
+  {
+    key: "biology-human",
+    tutor: "sadia",
+    title: "HSC Biology: Human Physiology",
+    subject: "Biology",
+    description: "Digestion, blood, breathing and nerves, with a diagram drawn live in every class.",
+    day: 1,
+    time: "20:00",
+    minutes: 60,
+    seats: 10,
+    price: 450,
+    topics: [
+      ["Digestion and absorption", "The path of a meal, organ by organ."],
+      ["Blood and circulation", "Blood cells, the heart, and the cardiac cycle."],
+      ["Breathing and respiration", "The lungs, gas exchange and transport."],
+      ["Kidneys and excretion", "The nephron, drawn and explained step by step."],
+      ["Nerves and the brain", "Neurons, impulses and reflex actions."],
+    ],
+  },
+  {
+    key: "ict-c",
+    tutor: "imran",
+    title: "HSC ICT: Programming in C",
+    subject: "ICT",
+    description: "The programming chapter of HSC ICT. Every program is written and run in the class.",
+    day: 5,
+    time: "20:30",
+    minutes: 90,
+    seats: 8,
+    price: 550,
+    topics: [
+      ["Your first C program", "Variables, input and output, and reading error messages."],
+      ["Decisions with if and switch", "Leap years, grades and largest-of-three."],
+      ["Loops: for, while and do-while", "Series and patterns that come up in the exam."],
+      ["Arrays", "Lists of numbers: sum, largest and sorting."],
+      ["Functions, and exam practice", "Breaking a program into parts, then two full exam questions."],
+    ],
+  },
+  {
+    key: "accounting",
+    tutor: "mahmuda",
+    title: "HSC Accounting: from journal to statements",
+    subject: "Accounting",
+    description: "One complete accounting problem a week, using small businesses as examples.",
+    day: 3,
+    time: "17:00",
+    minutes: 60,
+    seats: 12,
+    price: 350,
+    topics: [
+      ["Debit and credit, once and for all", "The accounting equation and the journal."],
+      ["Ledger and trial balance", "Posting, balancing, and finding a mistake."],
+      ["Adjusting entries", "Prepaid, accrued and depreciation, with reasons."],
+      ["Financial statements", "Income statement and balance sheet for a small shop."],
+      ["Bank reconciliation", "Why the bank and the cash book disagree."],
+    ],
+  },
+  {
+    key: "bangla",
+    tutor: "arif",
+    title: "HSC Bangla: Poems, prose and creative answers",
+    subject: "Bangla",
+    description: "Reading the set texts together and learning to write a creative answer that earns full marks.",
+    day: 6,
+    time: "16:00",
+    minutes: 60,
+    seats: 12,
+    price: 250,
+    topics: [
+      ["Reading a poem closely", "Theme, image and feeling, and how to write about them."],
+      ["Prose: character and conflict", "What the writer shows without saying it."],
+      ["The creative question, part by part", "What each of the four parts asks for."],
+      ["Grammar: sandhi and samas", "The rules, with examples from the set texts."],
+      ["Mock test and discussion", "One full creative question, written and discussed."],
+    ],
+  },
+];
+
+// The defence day, a Sunday: short classes through the day.
+export const EXTRA_CLASSES = [
+  { hour: "10:00", title: "Physics help hour: forces and energy" },
+  { hour: "12:00", title: "Physics help hour: electricity" },
+  { hour: "14:30", title: "Physics help hour: waves and light" },
+].map(({ hour, title }) => ({
+  course: "physics-mechanics",
+  title,
+  description: "Bring any question from the chapter. We solve them together on the board.",
+  startsAt: `2027-01-24T${hour}`,
+  durationMinutes: 60,
+  capacity: 5,
+  priceBdt: 200,
+}));

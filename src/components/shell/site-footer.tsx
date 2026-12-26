@@ -51,6 +51,8 @@ export function SiteFooter() {
       <div className="border-t border-dashed border-border">
         <p className="mx-auto w-full max-w-6xl px-4 py-5 text-sm text-faint sm:px-10">
           Times are shown in Bangladesh time. Payments by SSLCommerz: card, bKash, Nagad or Rocket.
+          <br />
+          Demo site for a thesis project. Tutors and classes are examples.
         </p>
       </div>
     </footer>

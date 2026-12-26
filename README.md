@@ -30,6 +30,7 @@ npm install
 cp .env.example .env      # then fill in the values (see below)
 npm run db:migrate        # create the tables
 npm run seed:admin        # make the first admin account
+npm run seed:demo         # example tutors, courses and classes (add -- --remove to take them away)
 npm run dev               # http://localhost:3000
 ```
 
