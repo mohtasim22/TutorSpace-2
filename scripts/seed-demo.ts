@@ -48,7 +48,7 @@ function plannedClasses() {
       form: {
         title,
         description,
-        startsAt: `${dayAfter(FIRST_DAY, course.day + week * 7)}T${course.time}`,
+        startsAt: `${dayAfter(FIRST_DAY, course.day + (course.start + week) * 7)}T${course.time}`,
         durationMinutes: course.minutes,
         capacity: course.seats,
         priceBdt: course.price,
